@@ -111,7 +111,7 @@ class Mundo:
             if self.ia == "502":
                 return red.Resp(502)
             self.ia_datos = getattr(self, "ia_datos", []) + [datos]
-            if self.ia == "groq_429" and datos.get("model") == "groq":
+            if self.ia == "groq_429" and datos.get("model") in ("freellm", "groq"):
                 return red.Resp(429)
             contenido = datos["messages"][1]["content"]
             disp = self.ia != "dice_no"

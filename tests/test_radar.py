@@ -272,7 +272,7 @@ class TestRondas(Base):
         self.m.ia = "502"
         self.m.releases["etaHEN/etaHEN"].append(rel(11, "3.0", "- Added support for firmware 13.60 HEN", 1))
         self.ronda()
-        self.assertEqual(self.m.modelos_pedidos[-1:], ["groq"], "no se pierde tiempo con auto")
+        self.assertEqual(self.m.modelos_pedidos[-1:], ["freellm"], "no se pierde tiempo con groq ni auto")
         self.assertIn("sin conexión con super-ia", self.m.tg.del_bot[-1]["texto"])
 
     def test_cortacircuitos_se_recupera_con_un_sondeo(self):
@@ -294,7 +294,8 @@ class TestRondas(Base):
             self.ronda()
         self.assertTrue(self.m.urls_ia[-1].startswith("https://api.groq.com/openai/v1/chat/completions"))
         self.assertEqual(self.m.modelos_pedidos[-1], "openai/gpt-oss-120b")
-        self.assertNotIn("ia.example", " ".join(self.m.urls_ia), "con Groq directo no se pasa por super-ia/groq")
+        self.assertNotIn("groq", self.m.modelos_pedidos, "con Groq directo no se pasa por super-ia/groq")
+        self.assertEqual(sum("ia.example" in u for u in self.m.urls_ia), 1, "freellm se prueba una vez y se salta")
         self.assertIn("Resumen de prueba", self.m.tg.del_bot[-1]["texto"])
 
     def test_repo_nuevo_de_autor_clave_sin_estrellas(self):
@@ -334,7 +335,7 @@ class TestRondas(Base):
         self.ronda()
         t = self.m.tg.del_bot[-1]["texto"]
         self.assertIn("Resumen de prueba", t)
-        self.assertEqual(self.m.modelos_pedidos[-2:], ["groq", "auto"])
+        self.assertEqual(self.m.modelos_pedidos[-3:], ["freellm", "groq", "auto"])
         self.assertEqual(self.m.ia_datos[-1]["max_tokens"], 8000, "el respaldo conserva su margen")
         self.assertNotIn("reasoning_effort", self.m.ia_datos[-1])
 
@@ -346,9 +347,9 @@ class TestRondas(Base):
         t = self.m.tg.del_bot[-1]["texto"]
         self.assertIn("Resumen de prueba", t)
         self.assertNotIn("(sin IA)", t)
-        self.assertEqual(self.m.ultimo_modelo, "groq")
-        self.assertEqual(self.m.ia_datos[-1]["max_tokens"], 2500, "Groq va con max_tokens bajo")
-        self.assertEqual(self.m.ia_datos[-1]["reasoning_effort"], "low")
+        self.assertEqual(self.m.ultimo_modelo, "freellm", "FreeLLMAPI va primero")
+        self.assertEqual(self.m.ia_datos[-1]["max_tokens"], 4000)
+        self.assertNotIn("reasoning_effort", self.m.ia_datos[-1])
         self.assertIn("Para qué sirve", t)
         self.assertIn("&lt;b&gt;sin PC&lt;/b&gt;", t, "lo que dice la IA se escapa")
         self.assertIn("Idea de vídeo", t)
@@ -661,7 +662,7 @@ class TestIA(Base):
         self.m.releases["etaHEN/etaHEN"].append(rel(10, "3.0", "- Added support for firmware 13.60 HEN", 1))
         self.ronda()
         t = self.m.tg.del_bot[-1]["texto"]
-        self.assertIn("sin IA: groq: sin conexión con super-ia)", t)
+        self.assertIn("sin IA: freellm: sin conexión con super-ia)", t)
         self.assertNotIn("ejemplo", t)
 
     def test_json_con_adornos(self):
@@ -822,6 +823,19 @@ class TestNovedades(Base):
         self.assertTrue(p and "Add controller remapping" in p[0].get("novedades", []))
 
 
+class TestFormatoIA(unittest.TestCase):
+    def test_lista_aplanada_y_titulo_generico(self):
+        from radar import formato
+        x = {"titulo": "Initial release", "tag": "v1.0", "repo": "gh:owendswang/ps5-web-browser-fullscreen",
+             "url": "https://github.com/x", "nota": 7, "nivel": "interesante", "tipo": "release",
+             "novedades": ["Soporte de 120 Hz.\n\n• Retroceso a 60 Hz"], "pasos": ["1. Descarga\n2. Carga"]}
+        t = formato.resumen([x], "Europe/Madrid")
+        self.assertIn("ps5-web-browser-fullscreen v1.0", t)
+        self.assertNotIn("Initial release", t)
+        self.assertIn("\n     • Retroceso a 60 Hz", t)
+        self.assertIn("   2. Carga", t)
+
+
 class TestIAForzada(unittest.TestCase):
     def test_radar_ia_elige_un_solo_proveedor(self):
         from radar import ia
@@ -830,7 +844,7 @@ class TestIAForzada(unittest.TestCase):
         with mock.patch.dict(os.environ, env, clear=False):
             os.environ.pop("RADAR_IA", None)
             nombres = [p["nombre"] for p in ia.proveedores(conf)]
-            self.assertNotIn("freellm", nombres, "freellm solo se usa si se pide")
+            self.assertEqual(nombres[:2], ["freellm", "groq-directo"], "FreeLLMAPI primero y Groq directo de respaldo")
             with mock.patch.dict(os.environ, {"RADAR_IA": "freellm"}):
                 self.assertEqual([p["nombre"] for p in ia.proveedores(conf)], ["freellm"])
                 from radar import formato

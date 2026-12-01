@@ -21,10 +21,24 @@ ANGULO = {
 
 
 
+_GENERICO = _re.compile(r"(?i)(initial|first|new|latest|stable|beta|test|pre-?)?\s*(release|version|build|update)\s*[\w.\-+]*")
+
+
+def _lista(v):
+    """Aplana lo que manda la IA: a veces mete dos puntos en un mismo texto («a\\n\\n• b»)."""
+    out = []
+    for e in (v or []):
+        for t in str(e or "").split("\n"):
+            t = _re.sub(r"^\s*(?:[•\-*·]|\d+[.)])\s*", "", t).strip()
+            if t:
+                out.append(t)
+    return out
+
+
 def titulo_bonito(n):
     """«v0.8.4» -> «ps5-webkit-autoloader v0.8.4»: el título solo con la versión no dice nada."""
     t = str(n.get("titulo") or "").strip()
-    if not t or _re.fullmatch(r"(?i)v?\d[\w.\-+]*", t) or t == n.get("tag"):
+    if not t or _re.fullmatch(r"(?i)v?\d[\w.\-+]*", t) or t == n.get("tag") or _GENERICO.fullmatch(t):
         nombre = (n.get("alias") or [None])[0] or nombre_repo(n).split("/")[-1]
         return f"{nombre} {n.get('tag') or t}".strip()
     return t
@@ -68,7 +82,7 @@ def aviso(n, prueba=False):
     if n.get("confirmado_por"):
         lin.append("📰 Lo confirma: " + escape(", ".join(n["confirmado_por"])))
     lin.append(f"📺 Competencia: {escape(n.get('competencia', 'sin datos'))}")
-    nov = [v for v in (n.get("novedades") or []) if v][:6]
+    nov = _lista(n.get("novedades"))[:6]
     if nov and n["tipo"] == "release":
         lin += ["", _cab_novedades(n)] + [f"• {escape(corta(v, 140))}" for v in nov]
     if n.get("resumen"):
@@ -142,7 +156,7 @@ def resumen(items, zona, extra=0, repetido=False, tarde=False, desde="", titulo=
                 texto = x.get("frase") or x.get("para_que") or x.get("resumen")
                 if texto:
                     linea += f"\n  {escape(corta(texto, 240))}"
-                nov = [v for v in (x.get("novedades") or []) if v][:3]
+                nov = _lista(x.get("novedades"))[:3]
                 if nov and x.get("tipo") == "release":
                     linea += "\n  🆕 " + escape(corta("; ".join(nov), 260))
             lin.append(linea)
@@ -171,7 +185,7 @@ def _cab_novedades(x):
 def _detalle(x):
     """Bloque largo de un ⭐: novedades, idea de vídeo, qué es, para qué sirve, firmware, competencia y pasos."""
     out = []
-    nov = [v for v in (x.get("novedades") or []) if v][:6]
+    nov = _lista(x.get("novedades"))[:6]
     if nov and x.get("tipo") == "release":
         out.append(_cab_novedades(x))
         out += [f"   • {escape(corta(v, 140))}" for v in nov]
@@ -191,7 +205,7 @@ def _detalle(x):
         out.append(f"📌 {escape(x['estado_txt'])}" + (" · ⚠️ sin verificar" if x.get("sin_verificar") else ""))
     if x.get("competencia"):
         out.append(f"📺 Competencia: {escape(x['competencia'])}")
-    pasos = [p for p in (x.get("pasos") or []) if p][:4]
+    pasos = _lista(x.get("pasos"))[:4]
     if pasos:
         out.append("👣 <b>Pasos</b> <i>(según el README, compruébalo)</i>:")
         out += [f"   {i}. {escape(corta(p, 160))}" for i, p in enumerate(pasos, 1)]
