@@ -1,0 +1,15 @@
+# Chat con FreeLLMAPI en el grupo de Telegram del radar (LXC 118, /opt/chat-ia)
+services:
+  chat-ia:
+    image: python:3.13-alpine
+    container_name: chat-ia
+    restart: unless-stopped
+    network_mode: host          # llega a FreeLLMAPI en 192.168.0.228:3001 igual que la LXC
+    volumes:
+      - ./chat_ia.py:/app/chat_ia.py:ro
+      - ./datos:/data
+    command: ["python", "-u", "/app/chat_ia.py"]
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options: {max-size: "1m", max-file: "2"}
