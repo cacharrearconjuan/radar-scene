@@ -820,3 +820,18 @@ class TestNovedades(Base):
             e = self.ronda()
         p = [x for x in e["pendientes"] if "PS5X360" in x.get("titulo", "")]
         self.assertTrue(p and "Add controller remapping" in p[0].get("novedades", []))
+
+
+class TestIAForzada(unittest.TestCase):
+    def test_radar_ia_elige_un_solo_proveedor(self):
+        from radar import ia
+        conf = radar.cargar_conf()
+        env = {"SUPER_IA_URL": "https://ia.example/v1", "SUPER_IA_KEY": "k", "GROQ_API_KEY": "g"}
+        with mock.patch.dict(os.environ, env, clear=False):
+            os.environ.pop("RADAR_IA", None)
+            nombres = [p["nombre"] for p in ia.proveedores(conf)]
+            self.assertNotIn("freellm", nombres, "freellm solo se usa si se pide")
+            with mock.patch.dict(os.environ, {"RADAR_IA": "freellm"}):
+                self.assertEqual([p["nombre"] for p in ia.proveedores(conf)], ["freellm"])
+                from radar import formato
+                self.assertIn("prueba con IA: freellm", formato.resumen([], "Europe/Madrid", repetido=True))

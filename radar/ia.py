@@ -81,8 +81,15 @@ def _todos(c):
 
 
 def proveedores(conf):
-    """Los que tienen URL y clave en este entorno (los demás se saltan en silencio)."""
-    listos = [p for p in _todos(conf["ia"]) if _p_url(p) and (not p.get("key_env") or _p_key(p))]
+    """Los que tienen URL y clave en este entorno (los demás se saltan en silencio).
+    Con RADAR_IA=<nombre> (pruebas manuales) solo se usa ese proveedor."""
+    forzado = os.environ.get("RADAR_IA", "").strip()
+    todos = _todos(conf["ia"])
+    if forzado:
+        todos = [p for p in todos if (p.get("nombre") or p.get("modelo")) == forzado]
+    else:
+        todos = [p for p in todos if not p.get("solo_si_se_pide")]
+    listos = [p for p in todos if _p_url(p) and (not p.get("key_env") or _p_key(p))]
     nombres = {p.get("nombre") for p in listos}
     return [p for p in listos if not (p.get("omitir_si") and p["omitir_si"] in nombres)]
 

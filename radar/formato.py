@@ -1,4 +1,5 @@
 """Textos de los avisos (HTML de Telegram)."""
+import os
 import re as _re
 from html import escape
 from datetime import datetime
@@ -109,7 +110,10 @@ def vacio(titulo, zona, desde_txt=""):
 def resumen(items, zona, extra=0, repetido=False, tarde=False, desde="", titulo=None, desde_txt=""):
     hoy = datetime.now(ZoneInfo(zona)).strftime("%d/%m")
     cab = titulo or ("Actualización de la tarde" if tarde else "Resumen de la scene")
-    lin = [f"🗞️ <b>{escape(cab)} · {hoy}</b>" + (" <i>(repetido, con la IA ajustada)</i>" if repetido else "")]
+    if repetido:
+        ia = os.environ.get("RADAR_IA", "").strip()
+        nota = f"(repetido, prueba con IA: {escape(ia)})" if ia else "(repetido, con la IA ajustada)"
+    lin = [f"🗞️ <b>{escape(cab)} · {hoy}</b>" + (f" <i>{nota}</i>" if repetido else "")]
     if desde_txt:
         lin.append(f"<i>Lo nuevo desde {escape(desde_txt)}</i>")
     elif tarde and desde:

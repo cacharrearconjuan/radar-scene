@@ -8,6 +8,11 @@ on:
         type: choice
         options: [ronda, prueba, diagnostico, resumen, repetir_resumen]
         default: ronda
+      ia:
+        description: "IA para esta ejecución (pruebas)"
+        type: choice
+        options: [normal, groq-directo, openrouter, freellm, auto]
+        default: normal
   schedule:
     - cron: "7,22,37,52 * * * *"   # respaldo por si cron-job.org falla
 
@@ -33,6 +38,7 @@ jobs:
       SUPER_IA_KEY: ${{ secrets.SUPER_IA_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      RADAR_IA: ${{ (inputs.ia && inputs.ia != 'normal') && inputs.ia || '' }}
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4

@@ -75,6 +75,16 @@
         "modelo": "auto",
         "timeout": 200,
         "max_tokens": 8000
+      },
+      {
+        "nombre": "freellm",
+        "url_env": "SUPER_IA_URL",
+        "key_env": "SUPER_IA_KEY",
+        "pasarela": true,
+        "modelo": "freellm",
+        "timeout": 90,
+        "max_tokens": 4000,
+        "solo_si_se_pide": true
       }
     ]
   },
