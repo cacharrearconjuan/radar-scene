@@ -27,7 +27,11 @@ if [ "$MODO" = env ]; then
   (cd "$DIR" && $DC config --services 2>/dev/null | grep -qx uni-api) || {
     echo "❌ docker compose no encuentra el servicio uni-api en $DIR: no sigo (pásame la salida de: cd $DIR && ls; $DC config --services)"; exit 1; }
 fi
+limpia() { sed -n "s/^$1=//p" "$ENV" | tr -d '"'"'"' \r' | head -n1; }
+ADMIN=$(limpia UNI_ADMIN_KEY); GH=$(limpia GH_ACTIONS_KEY)
 [ "$(codigo "$VIEJA")" = 200 ] || echo "⚠️  La clave vieja ya no respondía bien antes del cambio (sigo igualmente)"
+ANT_ADMIN=$( [ -n "$ADMIN" ] && codigo "$ADMIN" || echo -); ANT_GH=$( [ -n "$GH" ] && codigo "$GH" || echo -)
+echo "· Antes: admin $ANT_ADMIN · GitHub/radar $ANT_GH"
 
 NUEVA=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
 FECHA=$(date +%Y%m%d-%H%M)
@@ -56,14 +60,16 @@ i=0; NV=000; VJ=000
 while [ $i -lt 12 ]; do
   sleep 5; i=$((i+1))
   NV=$(codigo "$NUEVA"); VJ=$(codigo "$VIEJA")
-  [ "$NV" = 200 ] && [ "$VJ" != 200 ] && break
+  DES_ADMIN=$( [ -n "$ADMIN" ] && codigo "$ADMIN" || echo -); DES_GH=$( [ -n "$GH" ] && codigo "$GH" || echo -)
+  [ "$NV" = 200 ] && [ "$VJ" != 200 ] && [ "$DES_ADMIN" = "$ANT_ADMIN" ] && [ "$DES_GH" = "$ANT_GH" ] && break
   [ "$MODO" = escrita ] && [ $i -eq 6 ] && { echo "· No ha recargado sola: reinicio uni-api"; docker restart uni-api >/dev/null 2>&1 || true; }
 done
 
-if [ "$NV" = 200 ] && [ "$VJ" != 200 ]; then
+if [ "$NV" = 200 ] && [ "$VJ" != 200 ] && [ "$DES_ADMIN" = "$ANT_ADMIN" ] && [ "$DES_GH" = "$ANT_GH" ]; then
   echo "✅ Hecho: la clave nueva funciona y la vieja ya no (responde $VJ)."
+  echo "✅ Las otras siguen igual: admin $DES_ADMIN · GitHub/radar $DES_GH"
 else
-  echo "❌ Algo no cuadra (nueva: $NV, vieja: $VJ). Vuelvo a como estaba."
+  echo "❌ Algo no cuadra (nueva: $NV, vieja: $VJ, admin: $ANT_ADMIN→$DES_ADMIN, GitHub: $ANT_GH→$DES_GH). Vuelvo a como estaba."
   cat "$ENV.antes-rotar-$FECHA" > "$ENV"
   cat "$YAML.antes-rotar-$FECHA" > "$YAML"
   recrear

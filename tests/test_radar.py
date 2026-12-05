@@ -298,6 +298,25 @@ class TestRondas(Base):
         self.assertEqual(sum("ia.example" in u for u in self.m.urls_ia), 1, "freellm se prueba una vez y se salta")
         self.assertIn("Resumen de prueba", self.m.tg.del_bot[-1]["texto"])
 
+    def test_clave_rechazada_avisa_una_vez_y_sigue_con_groq(self):
+        self.ronda()
+        self.m.ia = "clave_mala"
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "gsk_prueba"}):
+            self.m.releases["etaHEN/etaHEN"].append(rel(11, "3.0", "- Added support for firmware 13.60 HEN", 1))
+            e = self.ronda()
+            textos = [m["texto"] for m in self.m.tg.del_bot]
+            self.assertTrue(any("Resumen de prueba" in t for t in textos), "sale con IA gracias a Groq directo")
+            self.assertEqual(sum("rechaza la clave" in t for t in textos), 1)
+            self.assertEqual(self.m.modelos_pedidos.count("freellm"), 1, "tras el 403 no insiste con la pasarela")
+            self.m.releases["etaHEN/etaHEN"].append(rel(12, "3.1", "- Fix", 1))
+            self.ronda()
+            self.assertEqual(sum("rechaza la clave" in m["texto"] for m in self.m.tg.del_bot), 1, "no repite el aviso")
+            self.m.ia = "ok"
+            self.m.releases["etaHEN/etaHEN"].append(rel(13, "3.2", "- Added support for firmware 14.00", 1))
+            e = self.ronda()
+        self.assertTrue(any("vuelve a aceptar la clave" in m["texto"] for m in self.m.tg.del_bot))
+        self.assertNotIn("clave_rechazada", e["ia"])
+
     def test_repo_nuevo_de_autor_clave_sin_estrellas(self):
         self.ronda()                                              # siembra: lo que ya había no avisa
         self.m.search_autores = {"items": [{"full_name": "Gezine/NuevoExploit", "fork": False,

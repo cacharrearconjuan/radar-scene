@@ -94,12 +94,16 @@ def proveedores(conf):
     return [p for p in listos if not (p.get("omitir_si") and p["omitir_si"] in nombres)]
 
 
-def pasarela_viva(p=None, timeout=5):
-    """Sondeo rápido (GET …/models) de la pasarela: no gasta cupo de ningún modelo."""
+def pasarela_estado(p=None, timeout=5):
+    """Sondeo rápido (GET …/models) de la pasarela: no gasta cupo de ningún modelo. Devuelve el HTTP."""
     p = p or {"url_env": "SUPER_IA_URL", "key_env": "SUPER_IA_KEY"}
     url = _p_url(p).rsplit("/chat/completions", 1)[0] + "/models"
-    r = red.pedir(url, cabeceras={"Authorization": "Bearer " + _p_key(p)}, timeout=timeout)
-    return r.status in (200, 401, 403)
+    return red.pedir(url, cabeceras={"Authorization": "Bearer " + _p_key(p)}, timeout=timeout).status
+
+
+def pasarela_viva(p=None, timeout=5):
+    """La máquina responde (aunque rechace la clave: eso lo vigila clave_rechazada)."""
+    return pasarela_estado(p, timeout) in (200, 401, 403)
 
 
 def disponible_ia(e, conf, ctx=None):
@@ -224,12 +228,18 @@ def enriquecer(n, e, conf, ctx, readme=""):
             ctx["ia_ultima_llamada"][cupo] = t0
             try:
                 out = _pedir_modelo(p, contenido)
+                if p.get("pasarela"):
+                    e.setdefault("ia", {}).pop("clave_rechazada", None)   # la clave vuelve a valer
                 break
             except FalloIA as ex:
                 motivos.append(f"{nombre}: {ex}")
                 print(f"[ia] {nombre}: {ex}")
                 if p.get("pasarela"):
-                    if "sin conexión" in str(ex):
+                    if re.match(r"HTTP 40[13]\b", str(ex)):
+                        motivos[-1] = f"{nombre}: super-ia rechaza la clave del radar ({ex})"
+                        ctx["pasarela_caida"] = True    # todos los de la pasarela usan la misma clave
+                        e.setdefault("ia", {}).setdefault("clave_rechazada", int(time.time()))
+                    elif "sin conexión" in str(ex):
                         ctx["pasarela_caida"] = True    # los demás de la pasarela tampoco llegarán
                     elif re.match(r"HTTP 50[234]", str(ex)) and not pasarela_viva(p):
                         motivos[-1] = f"{nombre}: sin conexión con super-ia ({ex})"
