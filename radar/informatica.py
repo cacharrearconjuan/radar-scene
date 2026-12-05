@@ -50,6 +50,16 @@ CONF = {
         "topic:downloader created:>={d60} stars:>=200",
         "topic:privacy created:>={d60} stars:>=200",
         "topic:data-recovery stars:>=300 pushed:>={d30}",
+        # 5-dic: más fuentes de sus temas (probadas a mano: devuelven cosas buenas)
+        "topic:fire-tv stars:>=100 pushed:>={d14}",
+        "topic:scrcpy stars:>=100 pushed:>={d14}",
+        "topic:yt-dlp created:>={d60} stars:>=100",
+        "topic:sponsorblock stars:>=200 pushed:>={d14}",
+        "topic:retroarch stars:>=200 pushed:>={d14}",
+        "topic:winget stars:>=200 pushed:>={d14}",
+        "topic:windows-11 created:>={d60} stars:>=500",
+        "topic:mcp created:>={d30} stars:>=500",
+        "topic:wireguard created:>={d60} stars:>=100",
     ],
 }
 
