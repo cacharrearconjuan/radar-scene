@@ -97,7 +97,7 @@ def leer_config(ruta="fuentes.txt"):
                 opts = set(resto.split())
                 cfg["repos"][clave] = {"tier": seccion.upper(), "commits": "commits" in opts,
                                        "readme": "readme" in opts, "nucleo": "nucleo" in opts,
-                                       "alias": alias, "nombre": clave.split(":", 1)[1]}
+                                       "sin_autor": "sin_autor" in opts, "alias": alias, "nombre": clave.split(":", 1)[1]}
             elif seccion == "listas":
                 cfg["listas"].append(partes[0])
             elif seccion == "excluir":
@@ -448,7 +448,8 @@ RE_NO_CODIGO = re.compile(r"^(readme|license|licence|copying|\.gitignore|\.gitat
 def autores_clave(cfg):
     """Dueños de los repos [A] y [B] de GitHub: si crean un repo nuevo, interesa desde la primera estrella."""
     return sorted({c.split(":", 1)[1].split("/")[0] for c, i in cfg["repos"].items()
-                   if c.startswith("github.com:") and i.get("tier") in ("A", "B")}, key=str.lower)
+                   if c.startswith("github.com:") and i.get("tier") in ("A", "B") and not i.get("sin_autor")},
+                  key=str.lower)
 
 
 def busqueda_autores(e, cfg, conf, ctx):
@@ -490,6 +491,8 @@ def busqueda_autores(e, cfg, conf, ctx):
             vistos[nombre] = int(time.time())
             autor, estrellas = nombre.split("/")[0], int(it.get("stargazers_count") or 0)
             texto = f"{nombre} {it.get('description') or ''} {' '.join(it.get('topics') or [])}"
+            if not (RE_RELEVANTE.search(texto) or re.search(r"ps5|playstation|prospero", texto, re.I)):
+                continue                          # 5-dic: lo que no es de PS5 (datasets, webs…) no se avisa
             out.append({
                 "tipo": "repo_nuevo", "repo": clave, "repo_cfg": clave,
                 "titulo": f"Repo nuevo de {autor}: {nombre} ({estrellas}★)",
