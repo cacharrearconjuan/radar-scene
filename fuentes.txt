@@ -26,6 +26,8 @@ drakmor/ShadowMountPlus          alias=ShadowMountPlus,ShadowMount
 ps5-linux/ps5-linux-loader       alias=PS5 Linux,ps5-linux
 Cryptogenic/PS5-IPV6-Kernel-Exploit alias=IPV6 kernel exploit
 
+EchoStretch/kstuff-ng            alias=kstuff-ng,Kstuff-NG
+Andrew-dll/galberik-userland     alias=Galberik,galberik-userland
 [B]
 LightningMods/Itemzflow          alias=Itemzflow,ItemzFlow
 itsPLK/ps5-payload-manager       alias=Payload Manager,pldmgr
@@ -41,6 +43,30 @@ boykopovar/AnyPS5                alias=AnyPS5
 ps5-payload-dev/sdk              alias=ps5-payload-sdk,payload SDK
 BestPig/BackPork                 alias=BackPork
 
+NotHGM/save-garage               alias=Save Garage
+HSgod/ps5-fpsunlocker-gta6       alias=ViceTuner,GTAVI Unlock FPS
+Lilpez/LPZ-Framegen              alias=LPZ Framegen
+Swordpdf/ps5-mvfg                alias=ps5-mvfg,MVFG
+sharpemu/sharpemu                alias=SharpEmu
+leolobato/playden-ps5            alias=Playden
+TheCod3rYouTube/PS5NorModifier   alias=PS5 Nor Modifier,NorModifier
+D3ATHLY/blackbox                 alias=BlackBox
+cobanov/PS5LM                    alias=PS5LM
+darkxex/ProsperoStore            alias=ProsperoStore
+elripalda/RecompStore            alias=RecompStore
+premohq/PlayTendoh               alias=PlayTendoh,Playtendoh
+elripalda/Porpoise-Dolphin-Emulator-for-PS5 alias=Porpoise,Dolphin PS5
+notmaj0r/ProsperoMgr             alias=ProsperoMgr
+Pharaoh2k/ps5debug-NG            alias=ps5debug-NG,ps5debug
+earthonion/GarlicTransfer        alias=GarlicTransfer
+BlackBearRevived/ProsperoLight   alias=ProsperoLight,Moonlight PS5
+Darkatek7/ProsperoSunshine       alias=ProsperoSunshine
+mr-Native/PSWloader              alias=PSWloader
+lvndry/ps5-firmware-pin          alias=ps5-firmware-pin
+X-F1REBALL-X/HearBridge-PS5      alias=HearBridge
+owendswang/ps5-web-browser-fullscreen alias=Web Browser Fullscreen
+ThatGuyKalvin/ProsperoTV         alias=ProsperoTV
+jstrdev/ps5directo               alias=ps5directo
 [listas]
 # Lista oficial de PS5 Payload Manager y la tuya: cualquier payload nuevo se vigila solo
 https://itsplk.github.io/ps5-payloads-mirror/payloads_v2.json
@@ -54,6 +80,12 @@ cacharrearconjuan/PS5-AutoupdaterPM
 # Traductor de juegos: no es de la scene (25-nov)
 yunusdemirbag/nino-game-translator
 
+Likely7/Veyra-NRVideo
+576boralo1545-byte/elden-ring-esp
+henrikm07/Subnautica-2-Abyss-Watch
+kadiga1984sa-max/subnautica-2-ps5-early-build-explorer
+permanasyidikf-sys/gta-6-vice-city-ps5-remote-play-60fps-letalan
+prathviindusanalytics-netizen/Hollow-Viewer
 [youtube]
 # Competencia: @handle  nombre=Como sale en el aviso   (también vale channel_id=UC...)
 @MODDEDWARFARE                   nombre=MODDED WARFARE
