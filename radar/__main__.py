@@ -321,7 +321,7 @@ def evaluar(novedades, e, cfg, conf, ctx):
                 _completar_cambios(n, ctx)
                 res = ia.enriquecer(n, e, conf, ctx, readme=_readme(n, ctx))
                 if not ia.combinar(n, res, conf["umbral_fuego"]):
-                    print(f"[ia] descartado por la IA (no disponible o de juegos): {n.get('titulo')}")
+                    print(f"[ia] descartado por la IA ({n.get('motivo_descarte', 'no disponible')}): {n.get('titulo')}")
                     continue
                 n["nivel"] = reglas.nivel(n["nota"], conf)
                 if n["nivel"] == "descartado":
