@@ -888,6 +888,26 @@ class TestCastellano(unittest.TestCase):
         self.assertIn("Envía el ELF", t)
 
 
+class TestPs5SinJailbreak(unittest.TestCase):
+    def _ia(self, **k):
+        base = {"es_juego": False, "es_scene": True, "es_ps5": True, "disponible": True, "nota": 6,
+                "resumen": "r", "angulo": "a", "firmwares": ""}
+        return {**base, **k}
+
+    def test_herramienta_ps5_sin_jailbreak_entra(self):
+        from radar import ia
+        n = {"tipo": "repo_nuevo", "nota": 6, "titulo": "Save Garage"}
+        self.assertTrue(ia.combinar(n, self._ia(es_scene=False, es_ps5=True)))
+
+    def test_lo_que_no_es_de_ps5_y_lo_de_juegos_fuera(self):
+        from radar import ia
+        n = {"tipo": "repo_nuevo", "nota": 6, "titulo": "Traductor"}
+        self.assertFalse(ia.combinar(n, self._ia(es_scene=False, es_ps5=False)))
+        self.assertEqual(n["motivo_descarte"], "no es de PS5")
+        n = {"tipo": "repo_nuevo", "nota": 6, "titulo": "Volcados"}
+        self.assertFalse(ia.combinar(n, self._ia(es_juego=True)))
+
+
 class TestFormatoIA(unittest.TestCase):
     def test_lista_aplanada_y_titulo_generico(self):
         from radar import formato

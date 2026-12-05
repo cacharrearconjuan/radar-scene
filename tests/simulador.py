@@ -123,7 +123,7 @@ class Mundo:
             self.ultimo_modelo = datos.get("model")
             es_scene = "translator" not in contenido.lower()
             out = {"resumen": "Resumen de prueba en castellano.", "nota": 9, "disponible": disp,
-                   "es_scene": es_scene, "en_una_frase": "Frase corta del resumen para el canal.",
+                   "es_scene": es_scene, "es_ps5": es_scene, "en_una_frase": "Frase corta del resumen para el canal.",
                    "para_que_sirve": "Sirve para cargar homebrew <b>sin PC</b>.",
                    "idea_video": {"titulo": "etaHEN 3.0: así se instala", "gancho": "Ya está aquí."},
                    "pasos": ["1. Abre Payload Manager", "2) Carga etaHEN.bin https://x.y", "Espera la notificación"],
