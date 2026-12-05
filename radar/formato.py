@@ -5,7 +5,7 @@ from html import escape
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from . import firmware
+from . import firmware, idioma
 
 ICONO = {"fuego": "🔥", "interesante": "⭐", "menor": "📋"}
 ANGULO = {
@@ -24,21 +24,33 @@ ANGULO = {
 _GENERICO = _re.compile(r"(?i)(initial|first|new|latest|stable|beta|test|pre-?)?\s*(release|version|build|update)\s*[\w.\-+]*")
 
 
-def _lista(v):
-    """Aplana lo que manda la IA: a veces mete dos puntos en un mismo texto («a\\n\\n• b»)."""
+def _lista(v, castellano=True):
+    """Aplana lo que manda la IA: a veces mete dos puntos en un mismo texto («a\\n\\n• b»).
+    Quita lo que esté en inglés (notas copiadas tal cual cuando no hubo IA)."""
     out = []
     for e in (v or []):
         for t in str(e or "").split("\n"):
             t = _re.sub(r"^\s*(?:[•\-*·]|\d+[.)])\s*", "", t).strip()
-            if t:
+            if t and not (castellano and idioma.es_ingles(t)):
                 out.append(t)
     return out
+
+
+def _es(s):
+    """El texto si está en castellano; vacío si está en inglés (a Telegram solo va castellano)."""
+    return "" if idioma.es_ingles(s) else (s or "")
+
+
+def _solo_ingles(v):
+    """Había novedades, pero todas en inglés."""
+    return bool(_lista(v, castellano=False)) and not _lista(v)
 
 
 def titulo_bonito(n):
     """«v0.8.4» -> «ps5-webkit-autoloader v0.8.4»: el título solo con la versión no dice nada."""
     t = str(n.get("titulo") or "").strip()
-    if not t or _re.fullmatch(r"(?i)v?\d[\w.\-+]*", t) or t == n.get("tag") or _GENERICO.fullmatch(t):
+    if (not t or _re.fullmatch(r"(?i)v?\d[\w.\-+]*", t) or t == n.get("tag") or _GENERICO.fullmatch(t)
+            or idioma.es_ingles(t)):
         nombre = (n.get("alias") or [None])[0] or nombre_repo(n).split("/")[-1]
         return f"{nombre} {n.get('tag') or t}".strip()
     return t
@@ -85,20 +97,23 @@ def aviso(n, prueba=False):
     nov = _lista(n.get("novedades"))[:6]
     if nov and n["tipo"] == "release":
         lin += ["", _cab_novedades(n)] + [f"• {escape(corta(v, 140))}" for v in nov]
-    if n.get("resumen"):
+    elif _solo_ingles(n.get("novedades")) and n["tipo"] == "release":
+        lin += ["", "🆕 <i>Las notas de esta versión solo están en inglés: míralas en el enlace.</i>"]
+    if _es(n.get("resumen")):
         lin += ["", f"📝 <b>Qué es:</b> {escape(n['resumen'])}"]
-    if n.get("para_que"):
+    if _es(n.get("para_que")):
         lin.append(f"🛠️ <b>Para qué sirve:</b> {escape(n['para_que'])}")
-    if n.get("idea_titulo"):
+    if _es(n.get("idea_titulo")):
         lin += ["", f"🎬 <b>Idea de vídeo:</b> «{escape(n['idea_titulo'])}»"]
-        if n.get("angulo"):
+        if _es(n.get("angulo")):
             lin.append(f"🎙️ Gancho: {escape(n['angulo'])}")
     else:
-        angulo = n.get("angulo") or ANGULO.get(n["tipo"], "")
+        angulo = _es(n.get("angulo")) or ANGULO.get(n["tipo"], "")
         lin.append(f"💡 Ángulo: {escape(angulo)}")
-    if n.get("pasos"):
+    pasos = _lista(n.get("pasos"))
+    if pasos:
         lin += ["", "👣 <b>Paso a paso</b> <i>(sacado del README por IA: compruébalo antes de grabar)</i>"]
-        lin += [f"{i}. {escape(p)}" for i, p in enumerate(n["pasos"], 1)]
+        lin += [f"{i}. {escape(p)}" for i, p in enumerate(pasos, 1)]
     if n.get("razones"):
         lin.append("<i>Por qué: " + escape("; ".join(n["razones"][:3])) + "</i>")
     if n.get("sin_ia"):
@@ -153,12 +168,14 @@ def resumen(items, zona, extra=0, repetido=False, tarde=False, desde="", titulo=
             else:
                 if x.get("competencia") and x["competencia"].startswith("ya lo sacó"):
                     linea += " · 📺 " + escape(x["competencia"])
-                texto = x.get("frase") or x.get("para_que") or x.get("resumen")
+                texto = _es(x.get("frase")) or _es(x.get("para_que")) or _es(x.get("resumen"))
                 if texto:
                     linea += f"\n  {escape(corta(texto, 240))}"
                 nov = _lista(x.get("novedades"))[:3]
                 if nov and x.get("tipo") == "release":
                     linea += "\n  🆕 " + escape(corta("; ".join(nov), 260))
+                elif _solo_ingles(x.get("novedades")) and x.get("tipo") == "release":
+                    linea += "\n  🆕 <i>Notas solo en inglés: en el enlace.</i>"
             lin.append(linea)
             if niv == "interesante":
                 lin.append("")                 # aire entre los ⭐, que ahora son más largos
@@ -189,14 +206,16 @@ def _detalle(x):
     if nov and x.get("tipo") == "release":
         out.append(_cab_novedades(x))
         out += [f"   • {escape(corta(v, 140))}" for v in nov]
-    if x.get("idea_titulo"):
+    elif _solo_ingles(x.get("novedades")) and x.get("tipo") == "release":
+        out.append("🆕 <i>Las notas de esta versión solo están en inglés: míralas en el enlace.</i>")
+    if _es(x.get("idea_titulo")):
         out.append(f"🎬 <b>Vídeo:</b> «{escape(x['idea_titulo'])}»")
-        if x.get("angulo"):
+        if _es(x.get("angulo")):
             out.append(f"🎙️ Gancho: {escape(corta(x['angulo'], 200))}")
-    que = x.get("resumen") or x.get("frase")
+    que = _es(x.get("resumen")) or _es(x.get("frase"))
     if que:
         out.append(f"📝 <b>Qué es:</b> {escape(corta(que, 400))}")
-    if x.get("para_que") and x.get("para_que") != que:
+    if _es(x.get("para_que")) and x.get("para_que") != que:
         out.append(f"🛠️ <b>Para qué sirve:</b> {escape(corta(x['para_que'], 400))}")
     fw = _fw_texto(x)
     if fw:

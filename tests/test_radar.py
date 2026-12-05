@@ -829,7 +829,8 @@ class TestNovedades(Base):
         self.ronda()
         t = self.m.tg.del_bot[-1]["texto"]
         self.assertIn("🆕", t)
-        self.assertIn("New FTP server", t)
+        self.assertNotIn("New FTP server", t, "sin IA, las notas en inglés no se copian")
+        self.assertIn("solo están en inglés", t)
         self.assertNotIn("Full Changelog", t)
 
     def test_notas_vacias_tira_de_commits(self):
@@ -840,6 +841,51 @@ class TestNovedades(Base):
             e = self.ronda()
         p = [x for x in e["pendientes"] if "PS5X360" in x.get("titulo", "")]
         self.assertTrue(p and "Add controller remapping" in p[0].get("novedades", []))
+
+
+class TestCastellano(unittest.TestCase):
+    def test_respuesta_en_ingles_pasa_al_siguiente_proveedor(self):
+        from radar import ia
+        en = {"resumen": "This release adds support for firmware 13.60 and fixes the loader.",
+              "en_una_frase": "New version of the loader with support for the latest firmware.",
+              "para_que_sirve": "It lets you run homebrew on your PS5.", "novedades": [], "pasos": [],
+              "idea_video": {"titulo": "Loader 2.0", "gancho": "Today we look at the new loader for the PS5."},
+              "nota": 7, "disponible": True}
+        es = dict(en, resumen="Sale la versión 2.0 del cargador, con soporte para el firmware 13.60.",
+                  en_una_frase="Nueva versión del cargador con soporte para el último firmware.",
+                  para_que_sirve="Permite ejecutar homebrew en la PS5 liberada.",
+                  idea_video={"titulo": "Loader 2.0", "gancho": "Hoy vemos el nuevo cargador para la PS5."})
+        llamadas = []
+
+        def pedir(p, contenido):
+            llamadas.append(p["nombre"])
+            return en if p["nombre"] == "freellm" else es
+        conf = radar.cargar_conf()
+        env = {"SUPER_IA_URL": "https://ia.example/v1", "SUPER_IA_KEY": "k", "GROQ_API_KEY": "g"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(ia, "_pedir_modelo", pedir), \
+                mock.patch.object(ia.time, "sleep", lambda s: None):
+            os.environ.pop("RADAR_IA", None)
+            n = {"tipo": "release", "repo": "x", "titulo": "Loader 2.0", "tag": "2.0", "texto": "Added 13.60"}
+            res = ia.enriquecer(n, {"ia": {}}, conf, {})
+        self.assertEqual(llamadas[:2], ["freellm", "groq-directo"])
+        self.assertIn("cargador", res["resumen"])
+
+    def test_formato_quita_ingles(self):
+        from radar import formato
+        x = {"titulo": "Fix kernel panic on 12.xx", "tag": "v1.2", "repo": "gh:a/loader", "url": "https://x",
+             "nota": 7, "nivel": "interesante", "tipo": "release",
+             "novedades": ["Añadido soporte para el firmware 13.60", "Fixed crash on boot"],
+             "resumen": "This tool lets you load payloads.", "frase": "Cargador de payloads para la PS5.",
+             "pasos": ["Download the ELF from the releases", "Envía el ELF al puerto 9021"]}
+        t = formato.resumen([x], "Europe/Madrid")
+        self.assertIn("loader v1.2", t)
+        self.assertNotIn("Fix kernel panic", t)
+        self.assertIn("Añadido soporte", t)
+        self.assertNotIn("Fixed crash", t)
+        self.assertNotIn("This tool", t)
+        self.assertIn("Cargador de payloads", t)
+        self.assertNotIn("Download the ELF", t)
+        self.assertIn("Envía el ELF", t)
 
 
 class TestFormatoIA(unittest.TestCase):
