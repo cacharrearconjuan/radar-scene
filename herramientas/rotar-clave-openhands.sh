@@ -1,6 +1,7 @@
 #!/bin/sh
 # Cambia la clave de la pasarela super-ia que usaba OpenHands (UNI_API_KEY).
 # No toca la clave de GitHub/radar (GH_ACTIONS_KEY) ni la de administrador.
+# Vale para api.yaml con la clave escrita o con ${UNI_API_KEY} (sale de .env).
 # Uso (consola de la LXC 118):  sh /root/rotar-clave-openhands.sh
 set -eu
 DIR=${DIR:-/opt/super-ia}
@@ -15,13 +16,20 @@ for k in GH_ACTIONS_KEY UNI_ADMIN_KEY; do
   OTRA=$(sed -n "s/^$k=//p" "$ENV" | tr -d '"'"'"' \r' | head -n1)
   [ "$OTRA" != "$VIEJA" ] || { echo "❌ UNI_API_KEY es igual que $k: no sigo para no romper el radar"; exit 1; }
 done
-N=$(grep -cF -- "$VIEJA" "$YAML" || true)
-[ "$N" -ge 1 ] || { echo "❌ La clave de OpenHands no aparece en api.yaml: no sigo (pásame la salida)"; exit 1; }
+if grep -qF -- "$VIEJA" "$YAML"; then MODO=escrita
+elif grep -qF -- '${UNI_API_KEY}' "$YAML"; then MODO=env
+else echo "❌ api.yaml no usa la clave de OpenHands ni \${UNI_API_KEY}: no sigo (pásame la salida)"; exit 1; fi
 
+if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="docker-compose"; fi
 codigo() { curl -s -o /dev/null -w '%{http_code}' -m 10 -H "Authorization: Bearer $1" "$URL" || echo 000; }
+recrear() { (cd "$DIR" && $DC up -d --no-deps uni-api >/dev/null 2>&1) || docker restart uni-api >/dev/null 2>&1 || true; }
+if [ "$MODO" = env ]; then
+  (cd "$DIR" && $DC config --services 2>/dev/null | grep -qx uni-api) || {
+    echo "❌ docker compose no encuentra el servicio uni-api en $DIR: no sigo (pásame la salida de: cd $DIR && ls; $DC config --services)"; exit 1; }
+fi
 [ "$(codigo "$VIEJA")" = 200 ] || echo "⚠️  La clave vieja ya no respondía bien antes del cambio (sigo igualmente)"
 
-NUEVA="sk-$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+NUEVA=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
 FECHA=$(date +%Y%m%d-%H%M)
 cp -p "$ENV" "$ENV.antes-rotar-$FECHA"
 cp -p "$YAML" "$YAML.antes-rotar-$FECHA"
@@ -33,22 +41,24 @@ cambia() {
   cat "$1.tmp" > "$1" && rm -f "$1.tmp"
 }
 cambia "$ENV"
-cambia "$YAML"
-[ -f "$YAML.nuevo" ] && cambia "$YAML.nuevo"
-echo "· Clave cambiada en .env y api.yaml ($N sitio(s)). Copias: *.antes-rotar-$FECHA"
+if [ "$MODO" = escrita ]; then
+  cambia "$YAML"
+  [ -f "$YAML.nuevo" ] && cambia "$YAML.nuevo"
+fi
+echo "· Clave cambiada en .env$([ "$MODO" = escrita ] && echo ' y api.yaml'). Copias: *.antes-rotar-$FECHA"
 
-echo "· Esperando a que la pasarela recargue…"
-i=0
+if [ "$MODO" = env ]; then
+  echo "· Vuelvo a crear uni-api para que lea la clave nueva…"
+  recrear
+fi
+echo "· Compruebo…"
+i=0; NV=000; VJ=000
 while [ $i -lt 12 ]; do
   sleep 5; i=$((i+1))
   NV=$(codigo "$NUEVA"); VJ=$(codigo "$VIEJA")
   [ "$NV" = 200 ] && [ "$VJ" != 200 ] && break
+  [ "$MODO" = escrita ] && [ $i -eq 6 ] && { echo "· No ha recargado sola: reinicio uni-api"; docker restart uni-api >/dev/null 2>&1 || true; }
 done
-if [ "$NV" != 200 ]; then
-  echo "· No ha recargado sola: reinicio uni-api"
-  docker restart uni-api >/dev/null 2>&1 || true
-  sleep 8; NV=$(codigo "$NUEVA"); VJ=$(codigo "$VIEJA")
-fi
 
 if [ "$NV" = 200 ] && [ "$VJ" != 200 ]; then
   echo "✅ Hecho: la clave nueva funciona y la vieja ya no (responde $VJ)."
@@ -56,7 +66,7 @@ else
   echo "❌ Algo no cuadra (nueva: $NV, vieja: $VJ). Vuelvo a como estaba."
   cat "$ENV.antes-rotar-$FECHA" > "$ENV"
   cat "$YAML.antes-rotar-$FECHA" > "$YAML"
-  docker restart uni-api >/dev/null 2>&1 || true
+  recrear
   exit 1
 fi
 
