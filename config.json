@@ -32,6 +32,15 @@
     "segundos_ronda": 420,
     "proveedores": [
       {
+        "nombre": "freellm",
+        "url_env": "SUPER_IA_URL",
+        "key_env": "SUPER_IA_KEY",
+        "pasarela": true,
+        "modelo": "freellm",
+        "timeout": 90,
+        "max_tokens": 4000
+      },
+      {
         "nombre": "groq-directo",
         "url": "https://api.groq.com/openai/v1",
         "key_env": "GROQ_API_KEY",

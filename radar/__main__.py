@@ -682,6 +682,16 @@ def avisar_ia(e, conf, ruta):
         if telegram.enviar(e, "✅ La IA del radar vuelve a responder.", None, registrar=False):
             ia_e.pop("avisado", None)
             estado.guardar(e, ruta)
+    # La pasarela responde pero rechaza la clave: el respaldo tapa el fallo, así que se avisa aparte
+    if ia_e.get("clave_rechazada") and not ia_e.get("avisado_clave") and not en_silencio(conf):
+        if telegram.enviar(e, "⚠️ <b>super-ia rechaza la clave del radar</b> (401/403).\n"
+                              "El radar sigue con su respaldo (Groq directo), pero sin FreeLLMAPI. "
+                              "Revisa que el secreto SUPER_IA_KEY de GitHub sea la GH_ACTIONS_KEY de la LXC.",
+                           None, registrar=False):
+            ia_e["avisado_clave"] = True
+    elif not ia_e.get("clave_rechazada") and ia_e.get("avisado_clave"):
+        if telegram.enviar(e, "✅ super-ia vuelve a aceptar la clave del radar.", None, registrar=False):
+            ia_e.pop("avisado_clave", None)
     estado.guardar(e, ruta)
 
 
@@ -838,8 +848,10 @@ def modo_diagnostico(e, cfg, conf, ruta):
           f"no responde ({tmp['ia'].get('ultimo_error', '')}); los avisos saldrán sin IA")
         for x in lista:
             if x.get("pasarela"):
-                viva = ia.pasarela_viva(x)
-                p("Pasarela super-ia", viva, "" if viva else "no responde (LXC, Docker o túnel)")
+                st = ia.pasarela_estado(x)
+                p("Pasarela super-ia", st == 200,
+                  "" if st == 200 else f"responde pero rechaza la clave del radar (HTTP {st})"
+                  if st in (401, 403) else "no responde (LXC, Docker o túnel)")
                 break
     else:
         p("IA", False, "no hay ningún proveedor con su secreto (los avisos saldrán sin IA)")

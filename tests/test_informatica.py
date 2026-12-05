@@ -207,3 +207,16 @@ class TestGemini(TestInformatica):
         t = rd.tg[-1]
         self.assertEqual(t.count("lab/selfhost-panel</a>"), 1)
         self.assertNotIn("winutil-pro", t)
+
+
+class TestCastellanoInfo(unittest.TestCase):
+    def test_sin_ia_no_copia_descripciones_en_ingles(self):
+        from radar import informatica as inf
+        cat = next(iter(inf.CATEGORIAS))
+        cands = [dict(repo="a/b", descripcion="A fast tool to download files from the command line",
+                      categoria=cat, estrellas=100, estrellas_periodo=10, periodo="hoy", lenguaje="Go"),
+                 dict(repo="c/d", descripcion="Herramienta para quitar anuncios de la tele",
+                      categoria=cat, estrellas=50, estrellas_periodo=5, periodo="hoy", lenguaje="Python")]
+        t = inf.mensaje(inf.sin_ia(cands), motivo_sin_ia="prueba")
+        self.assertNotIn("A fast tool", t)
+        self.assertIn("quitar anuncios", t)

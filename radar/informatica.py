@@ -19,7 +19,7 @@ from datetime import datetime
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from . import ia, red, telegram
+from . import ia, idioma, red, telegram
 from .fuentes import API
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -399,7 +399,8 @@ def sin_ia(cands):
     """Plan B sin IA: los que más suben, solo de las cuatro categorías."""
     out = [c for c in cands if c["categoria"] in CATEGORIAS][:CONF["max_repos"]]
     for c in out:
-        c.update(nota=0, para_que=_limpio(c["descripcion"], 180), idea="", dificultad="")
+        desc = _limpio(c["descripcion"], 180)
+        c.update(nota=0, para_que="" if idioma.es_ingles(desc) else desc, idea="", dificultad="")
     return out
 
 
@@ -429,19 +430,20 @@ def mensaje(elegidos, motivo_sin_ia=None, prueba=False):
             if c.get("nota"):
                 extra.append(f"{c['nota']}/10")
             linea = f"• <a href=\"{html.escape(url, quote=True)}\">{html.escape(c['repo'])}</a> — {' · '.join(extra)}"
-            if c.get("para_que"):
+            if c.get("para_que") and not idioma.es_ingles(c["para_que"]):
                 linea += f"\n  🛠️ <b>Para qué sirve:</b> {html.escape(c['para_que'])}"
-            if c.get("por_que"):
+            if c.get("por_que") and not idioma.es_ingles(c["por_que"]):
                 linea += f"\n  💡 <b>Por qué interesa:</b> {html.escape(c['por_que'])}"
-            if c.get("idea"):
+            if c.get("idea") and not idioma.es_ingles(c["idea"]):
                 linea += f"\n  🎬 <b>Vídeo:</b> «{html.escape(c['idea'])}»"
             if c.get("en_casa"):
                 linea += "\n  🏠 Lo puedes probar en casa"
-            if c.get("requisitos"):
+            if c.get("requisitos") and not idioma.es_ingles(c["requisitos"]):
                 linea += f"\n  📋 Requisitos: {html.escape(c['requisitos'])}"
-            if c.get("pasos"):
+            pasos = idioma.solo_castellano(c.get("pasos"))
+            if pasos:
                 linea += "\n  👣 <b>Pasos</b> <i>(según el README, compruébalo)</i>:"
-                linea += "".join(f"\n     {i}. {html.escape(p)}" for i, p in enumerate(c["pasos"], 1))
+                linea += "".join(f"\n     {i}. {html.escape(p)}" for i, p in enumerate(pasos, 1))
             lin.append(linea)
             lin.append("")
     while lin and lin[-1] == "":
