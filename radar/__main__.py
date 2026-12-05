@@ -335,7 +335,39 @@ def evaluar(novedades, e, cfg, conf, ctx):
         except Exception as ex:
             print(f"[evaluar] {type(ex).__name__}: {ex} en {n.get('titulo')!r}")
             traceback.print_exc()
+    completar_pendientes(e, conf, ctx, conf["ia"].get("max_llamadas", 3) - llamadas_ia)
     return ya, resumen
+
+
+def completar_pendientes(e, conf, ctx, hueco):
+    """5-dic: lo que se quedó «sin IA» (no dio tiempo o la IA falló) se completa en las rondas
+    siguientes con el cupo que sobre, antes de que salga en el resumen."""
+    if hueco <= 0 or e["ia"].get("fallos", 0) or not ia.disponible_ia(e, conf, ctx):
+        return                                     # si la IA viene fallando, no se insiste aquí
+    faltan = sorted([p for p in e["pendientes"] if p.get("sin_ia") and p.get("tipo") in ("release", "repo_nuevo")
+                     and p.get("nota", 0) >= conf["ia"].get("nota_minima", 6)], key=lambda x: -x.get("nota", 0))
+    for p in faltan[:max(0, hueco)]:
+        n = dict(p)
+        n.setdefault("texto", ""); n.setdefault("repo_cfg", n.get("repo"))
+        n.pop("sin_ia", None); n.pop("ia_motivo", None)
+        try:
+            _completar_cambios(n, ctx)
+            res = ia.enriquecer(n, e, conf, ctx, readme=_readme(n, ctx))
+        except Exception as ex:
+            print(f"[ia] completar: {type(ex).__name__} en {n.get('titulo')!r}")
+            break
+        if not res:
+            break                                  # la IA no está: ya se intentará en otra ronda
+        if not ia.combinar(n, res, conf["umbral_fuego"]):
+            print(f"[ia] completar: descartado ({n.get('motivo_descarte', 'no disponible')}): {n.get('titulo')}")
+            e["pendientes"].remove(p)
+            continue
+        n["nivel"] = reglas.nivel(n["nota"], conf)
+        if n["nivel"] == "descartado":
+            e["pendientes"].remove(p)
+            continue
+        p.clear(); p.update(compacto(n))
+        print(f"[ia] completado lo que iba sin IA: {n.get('titulo')}")
 
 
 def _completar_cambios(n, ctx):
@@ -561,7 +593,37 @@ def agrupar(items):
             if primera.get("tag_anterior"):
                 principal["tag_anterior"] = primera["tag_anterior"]
         out.append(principal)
-    return sorted(out, key=lambda x: (-x.get("nota", 0), -x.get("ts", 0)))
+    return _juntar_por_autor(sorted(out, key=lambda x: (-x.get("nota", 0), -x.get("ts", 0))))
+
+
+def _juntar_por_autor(items, minimo=3):
+    """5-dic: si un autor saca muchos repos nuevos a la vez (BlackBearRevived sacó 15), una sola línea."""
+    def autor(x):
+        if x.get("tipo") != "repo_nuevo" or not x.get("sin_ia"):
+            return None
+        return str(x.get("repo") or "").split(":", 1)[-1].split("/")[0] or None
+    cuenta = {}
+    for x in items:
+        a = autor(x)
+        if a:
+            cuenta.setdefault(a, []).append(x)
+    out, hechos = [], set()
+    for x in items:
+        a = autor(x)
+        if not a or len(cuenta[a]) < minimo:
+            out.append(x)
+            continue
+        if a in hechos:
+            continue
+        hechos.add(a)
+        g = cuenta[a]
+        nombres = [str(y.get("repo")).split("/", 1)[-1] for y in g]
+        txt = ", ".join(nombres[:8]) + (f" y {len(nombres) - 8} más" if len(nombres) > 8 else "")
+        out.append({**max(g, key=lambda y: y.get("nota", 0)), "nivel": "menor",
+                    "titulo": f"{a} ha creado {len(g)} repos nuevos de PS5",
+                    "url": f"https://github.com/{a}?tab=repositories",
+                    "frase": f"Repos recién creados, aún sin estrellas: {txt}.", "sin_ia": False})
+    return out
 
 
 def enviar_resumen(e, cfg, conf, ruta, forzar=False):

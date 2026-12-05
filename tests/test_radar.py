@@ -908,6 +908,35 @@ class TestPs5SinJailbreak(unittest.TestCase):
         self.assertFalse(ia.combinar(n, self._ia(es_juego=True)))
 
 
+class TestSinIA(unittest.TestCase):
+    def test_juntar_por_autor(self):
+        items = [{"tipo": "repo_nuevo", "repo": f"github.com:BlackBearRevived/ps5-r{i}", "nota": 7, "sin_ia": True,
+                  "titulo": f"Repo nuevo r{i}", "ts": i} for i in range(5)]
+        items.append({"tipo": "release", "repo": "github.com:x/y", "nota": 7, "titulo": "y v1", "ts": 9})
+        g = radar._juntar_por_autor(items)
+        self.assertEqual(len(g), 2)
+        junto = next(x for x in g if "BlackBearRevived" in x["titulo"])
+        self.assertIn("5 repos nuevos", junto["titulo"])
+        self.assertIn("ps5-r0", junto["frase"])
+        self.assertFalse(junto["sin_ia"])
+
+    def test_completa_lo_que_iba_sin_ia(self):
+        from radar import ia
+        e = {"ia": {}, "ronda": 2, "pendientes": [
+            {"clave": "k", "tipo": "repo_nuevo", "repo": "github.com:a/ps5-tool", "titulo": "Repo nuevo: a/ps5-tool",
+             "nota": 7, "nivel": "interesante", "sin_ia": True, "url": "u"}]}
+        conf = radar.cargar_conf()
+        res = {"es_juego": False, "es_scene": True, "es_ps5": True, "disponible": True, "nota": 7,
+               "resumen": "Herramienta nueva para la PS5 liberada.", "angulo": "g", "firmwares": "",
+               "frase": "Herramienta nueva para la PS5."}
+        with mock.patch.object(ia, "enriquecer", lambda *a, **k: res), mock.patch.object(ia, "disponible_ia", lambda *a: True), \
+                mock.patch.object(radar, "_readme", lambda n, c: ""):
+            radar.completar_pendientes(e, conf, {}, 2)
+        p = e["pendientes"][0]
+        self.assertNotIn("sin_ia", p)
+        self.assertEqual(p["resumen"], "Herramienta nueva para la PS5 liberada.")
+
+
 class TestFormatoIA(unittest.TestCase):
     def test_lista_aplanada_y_titulo_generico(self):
         from radar import formato
