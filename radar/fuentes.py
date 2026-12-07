@@ -484,18 +484,18 @@ def busqueda_autores(e, cfg, conf, ctx):
             clave = "github.com:" + nombre
             if not nombre or norm(clave) in excluir or nombre in vistos:
                 continue
-            texto0 = f"{nombre} {it.get('description') or ''} {' '.join(it.get('topics') or [])}"
-            if (no_ps5.get(nombre) or [None])[0] == texto0[:300]:
+            texto = f"{nombre} {it.get('description') or ''} {' '.join(it.get('topics') or [])}"
+            if (no_ps5.get(nombre) or [None])[0] == texto[:300]:
                 continue                          # ya visto y no es de PS5; no ha cambiado
             if not sembrada:
                 vistos[nombre] = int(time.time())
                 continue
-            texto = f"{nombre} {it.get('description') or ''} {' '.join(it.get('topics') or [])}"
             if not (RE_RELEVANTE.search(texto) or re.search(r"ps5|playstation|prospero", texto, re.I)):
                 # 5-dic: lo que no es de PS5 no se avisa. 7-dic: sin marcarlo como visto, por si el
                 # autor le pone la descripción después (se vuelve a mirar solo si cambia)
                 no_ps5[nombre] = [texto[:300], int(time.time())]
                 continue
+            no_ps5.pop(nombre, None)              # ya es de PS5 (le han puesto descripción)
             if RE_PROMESA.search(str(it.get("description") or "")) or not _tiene_codigo(clave):
                 continue                          # aún vacío o solo promete: se vuelve a mirar
             vistos[nombre] = int(time.time())
