@@ -75,15 +75,6 @@
         "modelo": "openrouter/free",
         "timeout": 90,
         "max_tokens": 4000
-      },
-      {
-        "nombre": "auto",
-        "url_env": "SUPER_IA_URL",
-        "key_env": "SUPER_IA_KEY",
-        "pasarela": true,
-        "modelo": "auto",
-        "timeout": 200,
-        "max_tokens": 8000
       }
     ]
   },

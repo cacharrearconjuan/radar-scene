@@ -11,7 +11,7 @@ on:
       ia:
         description: "IA para esta ejecución (pruebas)"
         type: choice
-        options: [normal, groq-directo, openrouter, freellm, auto]
+        options: [normal, groq-directo, openrouter, freellm]
         default: normal
   schedule:
     - cron: "7,22,37,52 * * * *"   # respaldo por si cron-job.org falla
