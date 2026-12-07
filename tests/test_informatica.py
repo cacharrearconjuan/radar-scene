@@ -244,3 +244,40 @@ class TestLoteIA(unittest.TestCase):
         self.assertTrue(visto["c"].startswith("Hoy: "))
         self.assertEqual(visto["c"].count('"x/búsquedanuevo'), 3)   # los nuevos no se quedan fuera
         self.assertEqual(visto["ctx"]["ia_max_tokens"], 4000)
+
+
+class TestAuditoriaInformatica(unittest.TestCase):
+    def test_trocea_por_repos(self):
+        bloques = [f"<b>repo{i}</b>\n" + "\n".join(f"  {j}. paso largo de instalación" * 3 for j in range(6))
+                   + f"\nFIN{i}" for i in range(12)]
+        partes = inf._trocear("\n\n".join(bloques), limite=1500)
+        self.assertGreater(len(partes), 1)
+        for p in partes:
+            self.assertLessEqual(len(p), 1500)
+            self.assertEqual(p.count("<b>repo"), p.count("FIN"), "un repo no se parte entre dos trozos")
+
+    def test_trozo_que_falla_se_reenvia(self):
+        d = tempfile.mkdtemp()
+        ruta = os.path.join(d, "informatica.json")
+        hoy = inf.ahora().strftime("%Y-%m-%d")
+        with open(ruta, "w") as f:
+            json.dump({"enviados_repos": {}, "ultimo_dia": hoy, "trozos_pendientes": ["segundo trozo"]}, f)
+        mandados = []
+        with mock.patch.object(inf.telegram, "enviar", lambda e, t, m=None, **k: mandados.append(t) or 5):
+            inf.ejecutar("resumen", ruta)
+        self.assertEqual(mandados, ["segundo trozo"])
+        self.assertEqual(json.load(open(ruta)).get("trozos_pendientes"), [])
+
+    def test_groq_mantiene_su_tope(self):
+        from radar import ia
+        visto = {}
+
+        def urlopen(*a, **k):
+            raise RuntimeError("no hace falta")
+        p = {"nombre": "groq-directo", "modelo": "m", "max_tokens": 2500, "cupo": "groq", "_url": "http://x", "_key": "k"}
+        with mock.patch.object(ia.red, "pedir", lambda url, datos=None, **k: visto.update(datos or {}) or red.Resp(500, b"")):
+            try:
+                ia._pedir_modelo(p, "hola", None, 4000)
+            except Exception:
+                pass
+        self.assertEqual(visto.get("max_tokens"), 2500)

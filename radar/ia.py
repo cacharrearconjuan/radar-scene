@@ -145,7 +145,8 @@ def _pedir_modelo(p, contenido, sistema=None, max_tokens=None):
     # max_tokens contra su tope de tokens por minuto, así que con él va más bajo (config).
     timeout = p.get("timeout", 100)
     datos = {"model": p["modelo"], "temperature": 0.2,
-             "max_tokens": max(p.get("max_tokens", 8000), max_tokens or 0),
+             "max_tokens": (p.get("max_tokens", 8000) if p.get("cupo")   # Groq: su tope por cupo/minuto
+                            else max(p.get("max_tokens", 8000), max_tokens or 0)),
              "messages": [{"role": "system", "content": sistema or SISTEMA},
                           {"role": "user", "content": contenido}]}
     datos.update(p.get("parametros") or {})
@@ -182,6 +183,14 @@ def _pedir_modelo(p, contenido, sistema=None, max_tokens=None):
         raise FalloIA(("respuesta sin JSON" if "{" not in txt else "JSON incompleto") + f" (fin: {fin})")
     print(f"[ia] {p.get('nombre')} respondió en {seg} s")
     return out
+
+
+_RE_CIERRE = re.compile(r"</\s*(notas|readme|contexto|oferta|descripcion|repos)", re.I)
+
+
+def sin_cierres(txt):
+    """Texto de terceros: que nadie pueda cerrar nuestras etiquetas (</notas>, </README>…)."""
+    return _RE_CIERRE.sub(lambda m: "&lt;/" + m.group(1), str(txt or ""))
 
 
 def _extraer_json(txt):
@@ -255,9 +264,10 @@ def enriquecer(n, e, conf, ctx, readme=""):
             n["ia_motivo"] = "sin tiempo en esta ronda"
             return None
         # Etiquetas: separan bien el material de terceros (y el modelo no lo toma por instrucciones)
-        contenido = ctx.get("ia_contenido") or (contexto(n, e, conf) + f"Repo/fuente: {n.get('repo')}\nTipo: {n.get('tipo')}\n"
-                     f"Versión: {n.get('tag')}\n<notas>\nTítulo: {n.get('titulo')}\n{str(n.get('texto') or '')[:3000]}\n</notas>\n\n"
-                     f"<readme>\n{str(readme or '(no disponible)')[:4000]}\n</readme>")
+        contenido = ctx.get("ia_contenido") or (contexto(n, e, conf) + f"Repo/fuente: {sin_cierres(n.get('repo'))}\nTipo: {n.get('tipo')}\n"
+                     f"<notas>\nVersión: {sin_cierres(n.get('tag'))}\nTítulo: {sin_cierres(n.get('titulo'))}\n"
+                     f"{sin_cierres(str(n.get('texto') or '')[:3000])}\n</notas>\n\n"
+                     f"<readme>\n{sin_cierres(str(readme or '(no disponible)')[:4000])}\n</readme>")
         motivos, out = [], None
         for p in proveedores(conf):
             nombre, timeout = p.get("nombre") or p["modelo"], p.get("timeout", 100)
@@ -284,6 +294,7 @@ def enriquecer(n, e, conf, ctx, readme=""):
                 out = _pedir_modelo(p, contenido, ctx.get("ia_sistema"), ctx.get("ia_max_tokens"))
                 if p.get("pasarela"):
                     e.setdefault("ia", {}).pop("clave_rechazada", None)   # la clave vuelve a valer
+                    ctx["pasarela_ok"] = True
                 if idioma.respuesta_en_ingles(out):
                     out = None                      # a Telegram solo llega castellano: probar el siguiente
                     raise FalloIA("respondió en inglés")

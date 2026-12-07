@@ -4,7 +4,7 @@ services:
     image: python:3.13-alpine
     container_name: chat-ia
     restart: unless-stopped
-    network_mode: host          # llega a FreeLLMAPI en 192.168.0.228:3001 igual que la LXC
+    network_mode: host          # llega a FreeLLMAPI en 127.0.0.1:3001, como la propia LXC
     volumes:
       - ./chat_ia.py:/app/chat_ia.py:ro
       - ./datos:/data

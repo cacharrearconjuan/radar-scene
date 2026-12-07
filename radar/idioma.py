@@ -20,8 +20,16 @@ _PALABRA = re.compile(r"[a-záéíóúüñ']+")
 _ACENTOS = re.compile(r"[áéíóúñ¿¡]")
 
 
+_CITAS = re.compile(r"«[^»]*»|\"[^\"]*\"|“[^”]*”|\([^)]*\)")
+
+
 def es_ingles(texto):
     t = str(texto or "").lower()
+    # Nombres propios entre comillas o paréntesis («The Last of Us», (Like New)): si fuera queda una
+    # frase de verdad, se juzga solo lo de fuera
+    fuera = _CITAS.sub(" ", t)
+    if fuera != t and len(_PALABRA.findall(fuera)) >= 3:
+        t = fuera
     palabras = _PALABRA.findall(t)
     if len(palabras) <= 3:
         # Frase corta: inglés solo si no hay nada de castellano y o bien empieza por un verbo de

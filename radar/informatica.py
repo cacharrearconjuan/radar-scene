@@ -242,7 +242,7 @@ def recoger():
             vistos.setdefault(c["repo"].lower(), c)
     for i, q in enumerate(CONF["busquedas"]):
         if i:
-            time.sleep(1.5)                    # la búsqueda de GitHub admite 30 por minuto
+            time.sleep(2.2)                    # la búsqueda de GitHub admite 30 por minuto (y el radar también busca)
         for c in busqueda(q):
             k = c["repo"].lower()
             if k in vistos:                    # completar datos que la página no trae
@@ -381,7 +381,7 @@ def pasos_con_ia(elegidos, e, conf_ia, ctx):
         except Exception:
             rd = ""
         if rd:
-            rd = rd.replace("</readme", "&lt;/readme")
+            rd = re.sub(r"(?i)</\s*readme", "&lt;/readme", rd)   # también </README> o </ readme>
             bloques.append(f'<readme repo="{c["repo"]}">\n{rd}\n</readme>')
     if not bloques:
         return
@@ -494,6 +494,17 @@ def ejecutar(modo, ruta):
                 e.update(json.load(f))
         except Exception as ex:
             print(f"[estado] no se pudo leer ({type(ex).__name__}); empiezo de cero")
+    if modo == "resumen" and e.get("trozos_pendientes"):
+        # 7-dic: el día ya contó, pero un trozo no llegó: se manda ahora y nada más
+        quedan = list(e["trozos_pendientes"])
+        while quedan:
+            mid = telegram.enviar(e, quedan[0], None, registrar=False)
+            if not mid or mid == telegram.PERMANENTE:
+                break
+            quedan.pop(0)
+        e["trozos_pendientes"] = quedan if quedan and e.get("ultimo_dia") == ahora().strftime("%Y-%m-%d") else []
+        _guardar(e, ruta)
+        return 0 if not quedan else 1
     if modo == "resumen" and not toca(e):
         print("[informatica] todavía no toca (o ya salió hoy)")
         return 0
@@ -523,6 +534,9 @@ def ejecutar(modo, ruta):
     for t in trozos:
         mid = telegram.enviar(e, t, None, registrar=False)
         if not mid or mid == telegram.PERMANENTE:
+            if modo == "resumen" and enviados and mid != telegram.PERMANENTE:
+                e["trozos_pendientes"] = trozos[enviados:]      # se reenvían en la siguiente ejecución
+                _guardar(e, ruta)
             break
         enviados += 1
         if modo == "resumen" and enviados == 1:
@@ -537,12 +551,16 @@ def ejecutar(modo, ruta):
 
 
 def _trocear(texto, limite=3800):
+    """Por bloques (un repo con sus pasos no se parte); un bloque demasiado largo, por líneas."""
     partes, actual = [], ""
-    for linea in texto.split("\n"):
-        if len(actual) + len(linea) + 1 > limite and actual:
-            partes.append(actual)
-            actual = ""
-        actual += ("\n" if actual else "") + linea
+    for bloque in texto.split("\n\n"):
+        trozos = [bloque] if len(bloque) <= limite else bloque.split("\n")
+        sep = "\n\n" if len(trozos) == 1 else "\n"
+        for t in trozos:
+            if actual and len(actual) + len(t) + 2 > limite:
+                partes.append(actual)
+                actual = ""
+            actual += (sep if actual else "") + t
     return partes + ([actual] if actual else [])
 
 
@@ -551,7 +569,7 @@ def _guardar(e, ruta):
         return
     os.makedirs(os.path.dirname(ruta) or ".", exist_ok=True)
     tmp = ruta + ".tmp"
-    datos = {k: e[k] for k in ("enviados_repos", "ultimo_dia")}
+    datos = {k: e[k] for k in ("enviados_repos", "ultimo_dia", "trozos_pendientes") if k in e}
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(datos, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     os.replace(tmp, ruta)

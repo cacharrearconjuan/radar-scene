@@ -92,7 +92,7 @@ python3 -m unittest discover -s tests -t .
 
 ## Otras carpetas
 
-- **`chat/`** (1-dic, sin instalar): chat con FreeLLMAPI en el grupo de Telegram usando el mismo bot. Se instala en la LXC 118 con `chat/instalar.sh` (pide el token del bot y detecta el grupo). Uso: `/ia pregunta`, responder a un aviso del radar o escribir al bot por privado; `/nuevo` borra la memoria.
+- **`chat/`** (1-dic, sin instalar): chat con FreeLLMAPI en el grupo de Telegram. **Usa un bot distinto del radar** (otro `/newbot` en @BotFather): si compartieran bot, el radar podría tomar las respuestas del chat por suyas al comprobar un envío y repetir un aviso. Se instala en la LXC 118 con `chat/instalar.sh` (pide el token del bot y detecta el grupo). Uso: `/ia pregunta`, responder a un aviso del radar o escribir al bot por privado; `/nuevo` borra la memoria.
 - **`herramientas/rotar-clave-openhands.sh`** (5-dic): cambia la clave de la pasarela que usaba OpenHands (`UNI_API_KEY`), comprueba que las de admin y GitHub siguen igual y, si algo falla, deja todo como estaba.
 
 

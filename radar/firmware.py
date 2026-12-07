@@ -71,6 +71,12 @@ RE_PS4 = re.compile(r"\bps4\b|orbis", re.I)
 RE_PS5 = re.compile(r"\bps5\b|prospero", re.I)
 RE_VERSION = re.compile(r"(?i)\b(v|ver\.?|version|versión|release|build)\s*\d+(\.\d+)+")
 RE_FW_ANTES = re.compile(r"(?i)(firmware|fw|ofw|system software|software del sistema)\s*$")
+# 7-dic (auditoría): «released 15.06», «fecha: 12.07»… son fechas, no firmwares
+RE_FECHA_ANTES = re.compile(
+    r"(?i)\b(released?|date[ds]?|dated|fecha|publicad[oa]|updated on|actualizad[oa] el|on the|"
+    r"jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|"
+    r"enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b\.?\s*:?\s*$")
+RE_FW_FUERTE = re.compile(r"(?i)\b(fw|firmwares?|ofw|sys(?:tem)? ?software)\b")
 
 
 def _frases(texto):
@@ -129,6 +135,10 @@ def extraer(texto, tag=None, techo=None, estricto=False):
             if n in excluir or not (100 <= n <= techo) or negado(m.start(), m.end()):
                 continue
             ventana = frase[max(0, m.start() - 30): m.end() + 30]
+            if RE_FECHA_ANTES.search(frase[max(0, m.start() - 25):m.start()]):
+                continue                    # es una fecha
+            if n > techo - 100 and not RE_FW_FUERTE.search(ventana):
+                continue                    # por encima del último de Sony, solo con «firmware» cerca
             if RE_CONTEXTO.search(ventana):
                 vals.add(n)
     return Fw(sorted(vals))
