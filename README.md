@@ -22,7 +22,7 @@ Nunca avisa de descargas de juegos ni de volcados. Las herramientas **para PS5 q
 - ⭐ **Interesante (6-8)** y 📋 **Menor (3-5):** van al **resumen** de las 09:00 y a las **actualizaciones** de las 15:00 y las 21:00 (hora de Madrid), con lo nuevo desde el anterior. Si no ha salido nada, llega igual un «Sin novedades» (`resumen_aunque_vacio`). Los ⭐ salen con detalle: idea de vídeo, qué es, para qué sirve, firmware, competencia y pasos.
 - Por debajo de 3 (solo traducciones, builds automáticas…), nada.
 
-Si la IA responde (primero **FreeLLMAPI** por la pasarela super-ia; si falla, Groq directo, OpenRouter y `auto`), cada aviso lleva:
+Si la IA responde (primero **FreeLLMAPI** por la pasarela super-ia; si falla, Groq directo y OpenRouter), cada aviso lleva:
 - **Qué es** y **para qué sirve**, en castellano.
 - **Idea de vídeo**: título y gancho.
 - **Paso a paso**: sacado del README del repo y de las notas de la versión. Si no hay datos, no se inventa nada.
@@ -79,7 +79,7 @@ El `schedule` de GitHub va como respaldo cada 15 minutos, pero no es fiable. Lo 
   - `fuego_rompe_silencio`: si los 🔥 llegan de madrugada.
   - `umbral_fuego`: nota mínima para avisar al momento.
   - `umbrales_estrellas`: estrellas que tiene que alcanzar un repo nuevo.
-  - `ia.proveedores`: lista ordenada de IAs OpenAI-compatibles; se prueba una tras otra hasta que una responde. Cada una con `nombre`, `url` (o `url_env`), `key_env` (secreto con la clave), `modelo`, `timeout`, `max_tokens`, `parametros`, `separacion` (segundos entre llamadas que comparten `cupo`), `pasarela` (va por super-ia) y `omitir_si` (no usarla si otra está configurada). Las que no tienen su secreto se saltan. Por defecto (1-dic): `freellm` (FreeLLMAPI por super-ia) → Groq directo → `groq` de super-ia (solo si no hay Groq directo) → OpenRouter (`openrouter/free`) → `auto` de super-ia. Para probar una sola: Run workflow con `ia` = `freellm`, `groq-directo`, `openrouter` o `auto`.
+  - `ia.proveedores`: lista ordenada de IAs OpenAI-compatibles; se prueba una tras otra hasta que una responde. Cada una con `nombre`, `url` (o `url_env`), `key_env` (secreto con la clave), `modelo`, `timeout`, `max_tokens`, `parametros`, `separacion` (segundos entre llamadas que comparten `cupo`), `pasarela` (va por super-ia) y `omitir_si` (no usarla si otra está configurada). Las que no tienen su secreto se saltan. Por defecto (1-dic): `freellm` (FreeLLMAPI por super-ia) → Groq directo → `groq` de super-ia (solo si no hay Groq directo) → OpenRouter (`openrouter/free`). El `auto` de super-ia se quitó el 7-dic (no respondía). Para probar una sola: Run workflow con `ia` = `freellm`, `groq-directo` u `openrouter`.
   - `ia.nota_minima` (3) y `ia.max_llamadas` (4): desde qué nota pasa una novedad por la IA y cuántas como mucho por ronda (primero las de más nota).
   - `ia.segundos_ronda` (420): tiempo máximo de IA por ronda, esperas incluidas (el paso tiene 11 min). `ia.pista_caida`: texto opcional del aviso cuando la pasarela no responde.
 - **Estado:** el bot guarda lo que ya ha visto en la rama `estado` (`estado.json`). Para empezar de cero, borra esa rama.
