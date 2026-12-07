@@ -844,6 +844,13 @@ class TestNovedades(Base):
 
 
 class TestCastellano(unittest.TestCase):
+    def test_frases_cortas_de_changelog(self):
+        from radar import idioma
+        for t in ("Initial release", "Bug fixes", "Updated README", "Added 10.01 offsets"):
+            self.assertTrue(idioma.es_ingles(t), t)
+        for t in ("Soporte 11.00", "Corrige cuelgue", "etaHEN 2.1", "Payload actualizado", "Nuevo menú"):
+            self.assertFalse(idioma.es_ingles(t), t)
+
     def test_respuesta_en_ingles_pasa_al_siguiente_proveedor(self):
         from radar import ia
         en = {"resumen": "This release adds support for firmware 13.60 and fixes the loader.",

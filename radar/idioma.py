@@ -9,6 +9,9 @@ also has have had should would there their they then than after before about fir
 _ES = set("""el la los las de del y que en para con por se un una unos unas es son al lo como más ahora añade
 añadido añadidos añadida corrige corregido mejora mejoras soporte nuevo nueva nuevos nuevas cuando puede pueden
 sin sobre su sus también ya este esta estos estas ese esa hay muy desde hasta tu tus le les ha han""".split())
+# Frases cortas de changelog en inglés («Initial release», «Bug fixes», «Updated README»)
+_CORTAS_EN = _EN | set("""initial release bug bugs minor changes changelog cleanup refactor typo typos readme
+docs crash crashes""".split())
 _PALABRA = re.compile(r"[a-záéíóúüñ']+")
 _ACENTOS = re.compile(r"[áéíóúñ¿¡]")
 
@@ -17,7 +20,9 @@ def es_ingles(texto):
     t = str(texto or "").lower()
     palabras = _PALABRA.findall(t)
     if len(palabras) < 3:
-        return False
+        # Dos palabras o menos: inglés solo si no hay nada de castellano y alguna es típica de changelog
+        return (bool(palabras) and not _ACENTOS.search(t) and not any(w in _ES for w in palabras)
+                and any(w in _CORTAS_EN for w in palabras))
     en = sum(w in _EN for w in palabras)
     es = sum(w in _ES for w in palabras)
     if _ACENTOS.search(t):
