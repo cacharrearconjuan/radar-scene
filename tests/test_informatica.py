@@ -220,3 +220,22 @@ class TestCastellanoInfo(unittest.TestCase):
         t = inf.mensaje(inf.sin_ia(cands), motivo_sin_ia="prueba")
         self.assertNotIn("A fast tool", t)
         self.assertIn("quitar anuncios", t)
+
+
+class TestLoteIA(unittest.TestCase):
+    def test_los_temas_suyos_tienen_sitio_en_el_lote(self):
+        def cand(n, fuente, sube):
+            return {"repo": f"x/{fuente}{n}", "descripcion": "Herramienta útil", "lenguaje": "Go", "estrellas": 2000,
+                    "estrellas_periodo": sube, "periodo": "hoy", "temas": [], "fuente": fuente, "categoria": "red"}
+        cands = [cand(i, "tendencias", 500 - i) for i in range(30)] + [cand(i, "búsqueda", 0) for i in range(10)]
+        visto = {}
+
+        def consultar(contenido, e, conf_ia, ctx):
+            visto["c"], visto["ctx"] = contenido, ctx
+            return None, "prueba"
+        with mock.patch.object(inf, "_consultar", consultar):
+            inf.valorar_con_ia(cands, {}, {})
+        self.assertEqual(visto["c"].count('"x/búsqueda'), inf.CONF["reserva_busquedas"])
+        self.assertEqual(visto["c"].count('"repo"'), inf.CONF["candidatos_ia"])
+        self.assertTrue(visto["c"].startswith("Hoy: "))
+        self.assertEqual(visto["ctx"]["ia_max_tokens"], 4000)

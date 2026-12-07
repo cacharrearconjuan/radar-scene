@@ -32,7 +32,8 @@ CONF = {
     "nota_minima": 6,
     "no_repetir_dias": 120,
     "min_estrellas_tendencia": 1000,   # «lo más popular del momento»
-    "min_estrellas_nuevos": 300,       # los nuevos no pueden tener miles aún
+    "min_estrellas_nuevos": 100,       # 7-dic: cada búsqueda ya pide su mínimo (100-500★); con 300 se perdían 14 de 21
+    "reserva_busquedas": 8,            # 7-dic: sitio fijo en el lote de la IA para los temas suyos
     "trending": ["https://github.com/trending?since=daily", "https://github.com/trending?since=weekly",
                  "https://github.com/trending?since=monthly"],
     "busquedas": [
@@ -239,7 +240,9 @@ def recoger():
     for url in CONF["trending"]:
         for c in trending(url):
             vistos.setdefault(c["repo"].lower(), c)
-    for q in CONF["busquedas"]:
+    for i, q in enumerate(CONF["busquedas"]):
+        if i:
+            time.sleep(1.5)                    # la búsqueda de GitHub admite 30 por minuto
         for c in busqueda(q):
             k = c["repo"].lower()
             if k in vistos:                    # completar datos que la página no trae
@@ -302,7 +305,11 @@ DESCARTADOS_IA = set()
 
 def valorar_con_ia(cands, e, conf_ia):
     """Una sola llamada para todos. Devuelve (elegidos, motivo_si_falla)."""
-    lote = cands[:CONF["candidatos_ia"]]
+    # 7-dic: las tendencias (que suben en estrellas) llenaban el lote y los temas suyos no llegaban a la IA
+    total, reserva = CONF["candidatos_ia"], CONF["reserva_busquedas"]
+    busq = [c for c in cands if c["fuente"] != "tendencias"][:reserva]
+    resto = [c for c in cands if c not in busq][:total - len(busq)]
+    lote = sorted(busq + resto, key=cands.index)
     lineas = []
     for c in lote:
         linea = json.dumps({
@@ -311,8 +318,8 @@ def valorar_con_ia(cands, e, conf_ia):
             "temas": (c.get("temas") or [])[:5],
         }, ensure_ascii=False)
         lineas.append(linea.replace("<", "\\u003c").replace(">", "\\u003e"))   # que nadie cierre <repos>
-    contenido = "<repos>\n" + "\n".join(lineas) + "\n</repos>"
-    ctx = {"ia_sistema": SISTEMA_INFO, "ia_limite": 330}
+    contenido = f"Hoy: {ahora().strftime('%d/%m/%Y')}\n<repos>\n" + "\n".join(lineas) + "\n</repos>"
+    ctx = {"ia_sistema": SISTEMA_INFO, "ia_limite": 330, "ia_max_tokens": 4000}
     out, motivo = _consultar(contenido, e, conf_ia, ctx)
     if out is None:
         return None, motivo
