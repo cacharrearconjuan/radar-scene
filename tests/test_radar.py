@@ -844,6 +844,28 @@ class TestNovedades(Base):
 
 
 class TestCastellano(unittest.TestCase):
+    def test_la_ia_recibe_contexto_de_fecha_y_firmware(self):
+        from radar import ia
+        vistos = []
+
+        def pedir(p, contenido, *resto):
+            vistos.append(contenido)
+            return {"resumen": "Sale la versión 2.0 del cargador.", "nota": 7, "disponible": True}
+        conf = radar.cargar_conf()
+        env = {"SUPER_IA_URL": "https://ia.example/v1", "SUPER_IA_KEY": "k"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(ia, "_pedir_modelo", pedir), \
+                mock.patch.object(ia.time, "sleep", lambda s: None):
+            os.environ.pop("RADAR_IA", None)
+            n = {"tipo": "release", "repo": "x", "titulo": "Loader 2.0", "tag": "2.0", "texto": "notas",
+                 "tier": "C", "estrellas": 30}
+            ia.enriquecer(n, {"ia": {}, "fw": {"sony_max": 1422, "explotable_max": 1360}}, conf, {})
+        self.assertTrue(vistos)
+        c = vistos[0]
+        self.assertTrue(c.startswith("<contexto>"))
+        for trozo in ("14.22", "13.60", "sin verificar", "Estrellas en GitHub: 30", "Hoy: "):
+            self.assertIn(trozo, c)
+        self.assertLess(c.index("</contexto>"), c.index("<notas>"))
+
     def test_frases_cortas_de_changelog(self):
         from radar import idioma
         for t in ("Initial release", "Bug fixes", "Updated README", "Added 10.01 offsets"):
