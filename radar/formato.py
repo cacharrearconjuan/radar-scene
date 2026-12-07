@@ -52,7 +52,8 @@ def titulo_bonito(n):
     if (not t or _re.fullmatch(r"(?i)v?\d[\w.\-+]*", t) or t == n.get("tag") or _GENERICO.fullmatch(t)
             or idioma.es_ingles(t)):
         nombre = (n.get("alias") or [None])[0] or nombre_repo(n).split("/")[-1]
-        return f"{nombre} {n.get('tag') or t}".strip()
+        sufijo = n.get("tag") or ("" if idioma.es_ingles(t) else t)
+        return f"{nombre} {sufijo}".strip()
     return t
 
 

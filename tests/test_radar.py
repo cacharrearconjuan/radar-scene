@@ -872,6 +872,23 @@ class TestCastellano(unittest.TestCase):
             self.assertTrue(idioma.es_ingles(t), t)
         for t in ("Soporte 11.00", "Corrige cuelgue", "etaHEN 2.1", "Payload actualizado", "Nuevo menú"):
             self.assertFalse(idioma.es_ingles(t), t)
+        # 7-dic (revisión): castellano corto que no debe tumbarse, e inglés de 3 palabras que sí
+        for t in ("No funciona", "No necesita jailbreak", "Si has actualizado", "Arregla bug", "Ver README",
+                  "Primera release"):
+            self.assertFalse(idioma.es_ingles(t), t)
+        for t in ("Initial beta release", "Minor bug cleanup", "New FTP server", "Support for 11.00"):
+            self.assertTrue(idioma.es_ingles(t), t)
+
+    def test_json_con_razonamiento_delante(self):
+        from radar import ia
+        txt = '<think>Tengo que devolver {"nota": ...} con cuidado</think>\n{"nota": 7, "resumen": "Hola."}'
+        self.assertEqual(ia._extraer_json(txt), {"nota": 7, "resumen": "Hola."})
+
+    def test_titular_de_prensa_en_ingles_no_vuelve(self):
+        from radar import formato
+        n = {"titulo": "New exploit released for the PS5 today", "tag": "", "tipo": "articulo",
+             "repo": "wololo.net", "alias": ["wololo"]}
+        self.assertNotIn("released", formato.titulo_bonito(n))
 
     def test_respuesta_en_ingles_pasa_al_siguiente_proveedor(self):
         from radar import ia
@@ -964,6 +981,28 @@ class TestSinIA(unittest.TestCase):
         p = e["pendientes"][0]
         self.assertNotIn("sin_ia", p)
         self.assertEqual(p["resumen"], "Herramienta nueva para la PS5 liberada.")
+
+    def test_completar_guarda_el_tier_y_lo_que_sube_a_fuego_sale_ya(self):
+        from radar import ia
+        self.assertIn("tier", radar.CAMPOS_GUARDADOS)
+        e = {"ia": {}, "ronda": 2, "cola": [], "pendientes": [
+            {"clave": "k", "tipo": "release", "repo": "github.com:etaHEN/etaHEN", "titulo": "etaHEN 3.1",
+             "tier": "A", "nota": 8, "nivel": "interesante", "sin_ia": True, "url": "u"}]}
+        conf = radar.cargar_conf()
+        vistos = []
+
+        def enriquecer(n, *a, **k):
+            vistos.append(n.get("tier"))
+            return {"es_juego": False, "es_scene": True, "es_ps5": True, "disponible": True, "nota": 10,
+                    "resumen": "Nueva versión con soporte para un firmware nuevo.", "firmwares": "",
+                    "angulo": "g", "frase": "Nueva versión de etaHEN."}
+        with mock.patch.object(ia, "enriquecer", enriquecer), mock.patch.object(ia, "disponible_ia", lambda *a: True), \
+                mock.patch.object(radar, "_readme", lambda n, c: ""), \
+                mock.patch.object(radar, "_completar_cambios", lambda n, c: None):
+            radar.completar_pendientes(e, conf, {}, 2)
+        self.assertEqual(vistos, ["A"])
+        self.assertEqual(e["pendientes"], [])
+        self.assertEqual(e["cola"][0]["nivel"], "fuego")
 
 
 class TestFormatoIA(unittest.TestCase):
