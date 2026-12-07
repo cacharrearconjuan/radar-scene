@@ -307,7 +307,11 @@ def valorar_con_ia(cands, e, conf_ia):
     """Una sola llamada para todos. Devuelve (elegidos, motivo_si_falla)."""
     # 7-dic: las tendencias (que suben en estrellas) llenaban el lote y los temas suyos no llegaban a la IA
     total, reserva = CONF["candidatos_ia"], CONF["reserva_busquedas"]
-    busq = [c for c in cands if c["fuente"] != "tendencias"][:reserva]
+    # 2.ª revisión: la mitad para repos creados hace poco (si no, los veteranos de miles de ★ lo llenan)
+    corte = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 60 * 86400))
+    todas = [c for c in cands if c["fuente"] != "tendencias"]
+    nuevos = [c for c in todas if str(c.get("creado") or "") >= corte][:reserva // 2]
+    busq = nuevos + [c for c in todas if c not in nuevos][:reserva - len(nuevos)]
     resto = [c for c in cands if c not in busq][:total - len(busq)]
     lote = sorted(busq + resto, key=cands.index)
     lineas = []

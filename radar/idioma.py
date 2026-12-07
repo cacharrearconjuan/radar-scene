@@ -15,6 +15,7 @@ docs crash crashes beta""".split())
 # Verbos con los que empieza una línea de changelog en inglés («Initial beta release», «Fix crash»)
 _VERBOS_EN = set("""add added adds fix fixed fixes update updated updates remove removed improve improved
 initial bump bumped refactor refactored new now support supports""".split())
+_EN_CLARO = _EN - {"fix"}          # «fix» se usa tal cual en castellano técnico («Arregla fix…»)
 _PALABRA = re.compile(r"[a-záéíóúüñ']+")
 _ACENTOS = re.compile(r"[áéíóúñ¿¡]")
 
@@ -28,7 +29,8 @@ def es_ingles(texto):
         # Así «Arregla bug», «Ver README» o «No funciona» no se toman por inglés.
         if not palabras or _ACENTOS.search(t) or any(w in _ES for w in palabras):
             return False
-        return palabras[0] in _VERBOS_EN or all(w in _CORTAS_EN for w in palabras)
+        return (palabras[0] in _VERBOS_EN or any(w in _EN_CLARO for w in palabras)
+                or all(w in _CORTAS_EN for w in palabras))
     en = sum(w in _EN for w in palabras)
     es = sum(w in _ES for w in palabras)
     if _ACENTOS.search(t):

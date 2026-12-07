@@ -865,6 +865,7 @@ class TestCastellano(unittest.TestCase):
         for trozo in ("14.22", "13.60", "sin verificar", "Estrellas en GitHub: 30", "Hoy: "):
             self.assertIn(trozo, c)
         self.assertLess(c.index("</contexto>"), c.index("<notas>"))
+        self.assertLess(c.index("<notas>"), c.index("Título: Loader 2.0"))   # texto de terceros, dentro
 
     def test_frases_cortas_de_changelog(self):
         from radar import idioma
@@ -878,6 +879,18 @@ class TestCastellano(unittest.TestCase):
             self.assertFalse(idioma.es_ingles(t), t)
         for t in ("Initial beta release", "Minor bug cleanup", "New FTP server", "Support for 11.00"):
             self.assertTrue(idioma.es_ingles(t), t)
+        # 2.ª revisión: inglés corto sin verbo al principio
+        for t in ("PS5 10.01 support", "Memory leak fixed", "Crash on boot", "Patch the kernel", "Loader for 10.01"):
+            self.assertTrue(idioma.es_ingles(t), t)
+
+    def test_pendiente_sin_ia_guarda_notas_y_tope(self):
+        n = {"clave": "k", "tipo": "release", "titulo": "x", "texto": "Notas largas " * 400, "sin_ia": True,
+             "tope": 8, "tier": "C", "nota": 8}
+        c = radar.compacto(n)
+        self.assertEqual(c["tope"], 8)
+        self.assertEqual(len(c["texto"]), 2000)
+        n.pop("sin_ia")
+        self.assertNotIn("texto", radar.compacto(n))
 
     def test_json_con_razonamiento_delante(self):
         from radar import ia

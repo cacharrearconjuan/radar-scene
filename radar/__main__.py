@@ -22,7 +22,7 @@ CAMPOS_GUARDADOS = ("clave", "tipo", "repo", "repo_cfg", "titulo", "tag", "url",
                     "estado_txt", "fw", "fw_ia", "resumen", "angulo", "competencia", "razones",
                     "sin_ia", "confirmado_por", "sin_verificar", "fw_nuevo", "fw_previo", "alias",
                     "para_que", "idea_titulo", "pasos", "ia_motivo", "frase", "versiones",
-                    "novedades", "tag_anterior", "tier", "estrellas", "creado", "prerelease")
+                    "novedades", "tag_anterior", "tier", "estrellas", "creado", "prerelease", "tope")
 
 
 def cargar_conf():
@@ -464,7 +464,10 @@ def guardar_fn(e, ruta):
 
 
 def compacto(n):
-    return {k: n[k] for k in CAMPOS_GUARDADOS if k in n}
+    d = {k: n[k] for k in CAMPOS_GUARDADOS if k in n}
+    if n.get("sin_ia") and n.get("texto"):   # para que al completarlo la IA tenga las notas
+        d["texto"] = str(n["texto"])[:2000]
+    return d
 
 
 def enviar_cola(e, conf, ruta):
@@ -706,13 +709,15 @@ def modo_ronda(e, cfg, conf, ruta):
                         "Solo avisaré de lo que ya esté publicado.", None, guardar=guardar_fn(e, ruta))
         estado.guardar(e, ruta)
         return
+    cola_antes = {x.get("clave") for x in e["cola"]}
     ya, resumen = evaluar(novedades, e, cfg, conf, ctx)
-    if ya or resumen:
+    subidos = [x for x in e["cola"] if x.get("clave") not in cola_antes]   # pendientes que suben a 🔥
+    if ya or resumen or subidos:
         try:
             competencia.refrescar(cfg, e)
         except Exception as ex:
             print(f"[youtube] {type(ex).__name__}")
-    for n in ya + resumen:
+    for n in ya + resumen + subidos:
         try:
             n["competencia"] = competencia.linea(n, e)
         except Exception:

@@ -255,8 +255,8 @@ def enriquecer(n, e, conf, ctx, readme=""):
             n["ia_motivo"] = "sin tiempo en esta ronda"
             return None
         # Etiquetas: separan bien el material de terceros (y el modelo no lo toma por instrucciones)
-        contenido = ctx.get("ia_contenido") or (contexto(n, e, conf) + f"Repo/fuente: {n.get('repo')}\nTipo: {n.get('tipo')}\nTítulo: {n.get('titulo')}\n"
-                     f"Versión: {n.get('tag')}\n<notas>\n{str(n.get('texto') or '')[:3000]}\n</notas>\n\n"
+        contenido = ctx.get("ia_contenido") or (contexto(n, e, conf) + f"Repo/fuente: {n.get('repo')}\nTipo: {n.get('tipo')}\n"
+                     f"Versión: {n.get('tag')}\n<notas>\nTítulo: {n.get('titulo')}\n{str(n.get('texto') or '')[:3000]}\n</notas>\n\n"
                      f"<readme>\n{str(readme or '(no disponible)')[:4000]}\n</readme>")
         motivos, out = [], None
         for p in proveedores(conf):
