@@ -347,16 +347,14 @@ class TestRondas(Base):
         self.assertEqual(ia._endpoint("super-ia.ejemplo.ts.net"), "https://super-ia.ejemplo.ts.net/v1/chat/completions")
         self.assertEqual(ia._endpoint("https://x.ts.net/v1/"), "https://x.ts.net/v1/chat/completions")
 
-    def test_groq_sin_cupo_pasa_a_auto(self):
+    def test_groq_sin_cupo_no_pasa_a_auto(self):
+        # 7-dic: «auto» de la pasarela (NVIDIA MiniMax -> DeepSeek web) agotaba 200 s sin responder: fuera
         self.ronda()
         self.m.ia = "groq_429"
         self.m.releases["etaHEN/etaHEN"].append(rel(11, "3.0", "- Added support for firmware 13.60 HEN", 1))
         self.ronda()
-        t = self.m.tg.del_bot[-1]["texto"]
-        self.assertIn("Resumen de prueba", t)
-        self.assertEqual(self.m.modelos_pedidos[-3:], ["freellm", "groq", "auto"])
-        self.assertEqual(self.m.ia_datos[-1]["max_tokens"], 8000, "el respaldo conserva su margen")
-        self.assertNotIn("reasoning_effort", self.m.ia_datos[-1])
+        self.assertEqual(self.m.modelos_pedidos[-2:], ["freellm", "groq"])
+        self.assertNotIn("auto", self.m.modelos_pedidos)
 
     def test_ia_funciona_y_ia_dice_no(self):
         self.ronda()
