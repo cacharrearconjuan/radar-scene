@@ -495,16 +495,20 @@ def ejecutar(modo, ruta):
         except Exception as ex:
             print(f"[estado] no se pudo leer ({type(ex).__name__}); empiezo de cero")
     if modo == "resumen" and e.get("trozos_pendientes"):
-        # 7-dic: el día ya contó, pero un trozo no llegó: se manda ahora y nada más
-        quedan = list(e["trozos_pendientes"])
-        while quedan:
-            mid = telegram.enviar(e, quedan[0], None, registrar=False)
-            if not mid or mid == telegram.PERMANENTE:
-                break
-            quedan.pop(0)
-        e["trozos_pendientes"] = quedan if quedan and e.get("ultimo_dia") == ahora().strftime("%Y-%m-%d") else []
-        _guardar(e, ruta)
-        return 0 if not quedan else 1
+        if e.get("ultimo_dia") != ahora().strftime("%Y-%m-%d"):
+            e["trozos_pendientes"] = []          # de otro día: fuera, y sigue el resumen de hoy
+            _guardar(e, ruta)
+        else:
+            # 7-dic: el día ya contó, pero un trozo no llegó: se manda ahora y nada más
+            quedan = list(e["trozos_pendientes"])
+            while quedan:
+                mid = telegram.enviar(e, quedan[0], None, registrar=False)
+                if not mid:
+                    break                        # fallo pasajero: se reintenta en el siguiente respaldo
+                quedan.pop(0)                    # enviado, o rechazado para siempre (no atascar)
+            e["trozos_pendientes"] = quedan
+            _guardar(e, ruta)
+            return 0 if not quedan else 1
     if modo == "resumen" and not toca(e):
         print("[informatica] todavía no toca (o ya salió hoy)")
         return 0

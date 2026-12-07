@@ -281,3 +281,27 @@ class TestAuditoriaInformatica(unittest.TestCase):
             except Exception:
                 pass
         self.assertEqual(visto.get("max_tokens"), 2500)
+
+    def test_trozo_de_ayer_no_tapa_el_resumen_de_hoy(self):
+        d = tempfile.mkdtemp()
+        ruta = os.path.join(d, "informatica.json")
+        with open(ruta, "w") as f:
+            json.dump({"enviados_repos": {}, "ultimo_dia": "2000-01-01", "trozos_pendientes": ["viejo"]}, f)
+        mandados = []
+        with mock.patch.object(inf.telegram, "enviar", lambda e, t, m=None, **k: mandados.append(t) or 5), \
+                mock.patch.object(inf, "toca", lambda e: False):
+            inf.ejecutar("resumen", ruta)
+        self.assertNotIn("viejo", mandados)
+        self.assertEqual(json.load(open(ruta)).get("trozos_pendientes"), [])
+
+    def test_trozo_rechazado_no_atasca(self):
+        d = tempfile.mkdtemp()
+        ruta = os.path.join(d, "informatica.json")
+        hoy = inf.ahora().strftime("%Y-%m-%d")
+        with open(ruta, "w") as f:
+            json.dump({"enviados_repos": {}, "ultimo_dia": hoy, "trozos_pendientes": ["malo", "bueno"]}, f)
+        respuestas = iter([inf.telegram.PERMANENTE, 7])
+        with mock.patch.object(inf.telegram, "enviar", lambda e, t, m=None, **k: next(respuestas)):
+            inf.ejecutar("resumen", ruta)
+        self.assertEqual(json.load(open(ruta)).get("trozos_pendientes"), [])
+
