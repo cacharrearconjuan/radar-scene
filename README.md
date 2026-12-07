@@ -95,3 +95,14 @@ python3 -m unittest discover -s tests -t .
 - **`chat/`** (1-dic, sin instalar): chat con FreeLLMAPI en el grupo de Telegram usando el mismo bot. Se instala en la LXC 118 con `chat/instalar.sh` (pide el token del bot y detecta el grupo). Uso: `/ia pregunta`, responder a un aviso del radar o escribir al bot por privado; `/nuevo` borra la memoria.
 - **`herramientas/rotar-clave-openhands.sh`** (5-dic): cambia la clave de la pasarela que usaba OpenHands (`UNI_API_KEY`), comprueba que las de admin y GitHub siguen igual y, si algo falla, deja todo como estaba.
 
+
+## 💻 Radar de informática (rama `radar-informatico`)
+
+Resumen diario a las **16:00** (Madrid), al mismo grupo, con repos de informática interesantes para vídeos de técnico informático.
+
+- **Código:** `radar/informatica.py` en la rama `radar-informatico`. El flujo `.github/workflows/informatica.yml` vive en `main` (GitHub solo lanza flujos de la rama por defecto) y hace checkout de `radar-informatico`. Modos: `resumen`, `prueba` y `diagnostico`.
+- **Fuentes:** `github.com/trending` (diario y semanal), repos nuevos de 7 días con 150★ o más, y temas de 30 días: self-hosted, homelab, sysadmin, windows, networking, cybersecurity, privacy, docker, llm, fire-tv, scrcpy, yt-dlp, sponsorblock, retroarch, winget, windows-11, mcp y wireguard.
+- **Filtro:** fuera cripto, malware, cracks, activadores, trampas y PS5.
+- **IA:** una llamada con 18 candidatos y los mismos proveedores que la scene; devuelve los útiles con nota 6 o más (categoría, para qué sirve, idea de vídeo y dificultad). Si falla o deja menos de 3, plan B con los que más suben. Sin IA no se copian descripciones en inglés.
+- **Mensaje:** como mucho 8 repos, agrupados por categoría. Un repo enviado no se repite en 120 días (estado en la rama `estado-informatica`).
+- **Lanzamiento:** cron-job.org a las 16:00 (POST a `/actions/workflows/informatica.yml/dispatches` con `{"ref":"main","inputs":{"modo":"resumen"}}`), con `schedule` de respaldo.
