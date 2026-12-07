@@ -13,6 +13,8 @@ on:
   schedule:
     - cron: "5 15 * * *"    # respaldo: 16:05 en invierno (17:05 en verano); solo sale si hoy no salió
     - cron: "40 15 * * *"
+    - cron: "5 14 * * *"    # lo mismo en horario de verano (16:05 de Madrid); en invierno no hace nada
+    - cron: "40 14 * * *"
 
 permissions:
   contents: write
