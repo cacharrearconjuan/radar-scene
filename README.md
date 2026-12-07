@@ -9,12 +9,12 @@ Bot de Telegram que avisa de las novedades de la scene de PS5 **que ya están pu
 | Repos clave de GitHub (`fuentes.txt`, secciones `[A]` y `[B]`) | Releases nuevas, commits y cambios de firmware en el README |
 | Lista oficial de PS5 Payload Manager y otras listas (`[listas]`) | Payloads nuevos y sus releases; los repos se añaden solos |
 | Búsqueda en GitHub | Repos de PS5 recién creados («ps5», «PlayStation 5» o «Prospero») que superan 25, 50, 200 o 1.000 estrellas (y tienen código) |
-| Autores clave | Repos nuevos de los autores de [A] y [B] (Gezine, EchoStretch, itsPLK…), desde la primera estrella, si tienen código |
+| Autores clave | Repos nuevos **de PS5** de los autores de [A] y [B] (Gezine, EchoStretch, itsPLK…), desde la primera estrella, si tienen código. Los repos marcados `sin_autor` no arrastran a su autor. Si uno saca 3 o más a la vez, sale una sola línea |
 | Web oficial de Sony | Firmwares nuevos de PS5 (apagado desde el 25-nov: `vigilar_sony`) |
 | Prensa (`[prensa]`) | Solo artículos de cosas ya publicadas y con enlace a la descarga |
 | YouTube (`[youtube]`) | Si la competencia ya lo ha sacado |
 
-Nunca avisa de descargas de juegos ni de volcados.
+Nunca avisa de descargas de juegos ni de volcados. Las herramientas **para PS5 que no necesitan jailbreak** (p. ej. Save Garage) sí entran (5-dic); lo que no es de PS5, no.
 
 ## Niveles
 
@@ -22,12 +22,16 @@ Nunca avisa de descargas de juegos ni de volcados.
 - ⭐ **Interesante (6-8)** y 📋 **Menor (3-5):** van al **resumen** de las 09:00 y a las **actualizaciones** de las 15:00 y las 21:00 (hora de Madrid), con lo nuevo desde el anterior. Si no ha salido nada, llega igual un «Sin novedades» (`resumen_aunque_vacio`). Los ⭐ salen con detalle: idea de vídeo, qué es, para qué sirve, firmware, competencia y pasos.
 - Por debajo de 3 (solo traducciones, builds automáticas…), nada.
 
-Si la IA (`SUPER_IA_URL`: primero `groq`, rápido; si no contesta o se queda sin cupo, `auto`) responde, cada aviso lleva:
+Si la IA responde (primero **FreeLLMAPI** por la pasarela super-ia; si falla, Groq directo, OpenRouter y `auto`), cada aviso lleva:
 - **Qué es** y **para qué sirve**, en castellano.
 - **Idea de vídeo**: título y gancho.
 - **Paso a paso**: sacado del README del repo y de las notas de la versión. Si no hay datos, no se inventa nada.
 
-Si la IA no responde, el aviso sale igual, marcado «(sin IA)».
+Si la IA no responde, el aviso sale igual, marcado «(sin IA)», y en las rondas siguientes se completa con el cupo que sobre.
+
+**Solo castellano (5-dic):** si una IA contesta en inglés se descarta y se pide a la siguiente; las notas, pasos o títulos en inglés no se copian (si todas las notas están en inglés, lo dice y remite al enlace).
+
+**Avisos de salud:** si la IA falla 3 rondas seguidas, o si la pasarela responde pero **rechaza la clave** (401/403), el bot avisa una vez en Telegram y otra cuando se arregla.
 
 ## Puesta en marcha
 
@@ -44,7 +48,7 @@ Si la IA no responde, el aviso sale igual, marcado «(sin IA)».
 | `TELEGRAM_TOKEN` | el token de @BotFather |
 | `TELEGRAM_CHAT_ID` | el chat_id del grupo (con el `-`) |
 | `SUPER_IA_URL` | la Base URL de la pasarela de IA, terminada en `/v1` (opcional) |
-| `SUPER_IA_KEY` | la clave de la pasarela pensada para GitHub (opcional) |
+| `SUPER_IA_KEY` | la clave de la pasarela pensada para GitHub: la `GH_ACTIONS_KEY` del `.env` de la LXC, **no** la de OpenHands (opcional) |
 | `OPENROUTER_API_KEY` | clave de OpenRouter (openrouter.ai, gratis: 50 peticiones/día con modelos `:free`): respaldo si fallan Groq y la pasarela (opcional) |
 | `GROQ_API_KEY` | clave de Groq (console.groq.com, gratis): la IA va directa a Groq sin depender de la pasarela (opcional) |
 
@@ -75,7 +79,7 @@ El `schedule` de GitHub va como respaldo cada 15 minutos, pero no es fiable. Lo 
   - `fuego_rompe_silencio`: si los 🔥 llegan de madrugada.
   - `umbral_fuego`: nota mínima para avisar al momento.
   - `umbrales_estrellas`: estrellas que tiene que alcanzar un repo nuevo.
-  - `ia.proveedores`: lista ordenada de IAs OpenAI-compatibles; se prueba una tras otra hasta que una responde. Cada una con `nombre`, `url` (o `url_env`), `key_env` (secreto con la clave), `modelo`, `timeout`, `max_tokens`, `parametros`, `separacion` (segundos entre llamadas que comparten `cupo`), `pasarela` (va por super-ia) y `omitir_si` (no usarla si otra está configurada). Las que no tienen su secreto se saltan. Por defecto: Groq directo → `groq` de super-ia (solo si no hay Groq directo) → OpenRouter (`openrouter/free`) → `auto` de super-ia.
+  - `ia.proveedores`: lista ordenada de IAs OpenAI-compatibles; se prueba una tras otra hasta que una responde. Cada una con `nombre`, `url` (o `url_env`), `key_env` (secreto con la clave), `modelo`, `timeout`, `max_tokens`, `parametros`, `separacion` (segundos entre llamadas que comparten `cupo`), `pasarela` (va por super-ia) y `omitir_si` (no usarla si otra está configurada). Las que no tienen su secreto se saltan. Por defecto (1-dic): `freellm` (FreeLLMAPI por super-ia) → Groq directo → `groq` de super-ia (solo si no hay Groq directo) → OpenRouter (`openrouter/free`) → `auto` de super-ia. Para probar una sola: Run workflow con `ia` = `freellm`, `groq-directo`, `openrouter` o `auto`.
   - `ia.nota_minima` (3) y `ia.max_llamadas` (4): desde qué nota pasa una novedad por la IA y cuántas como mucho por ronda (primero las de más nota).
   - `ia.segundos_ronda` (420): tiempo máximo de IA por ronda, esperas incluidas (el paso tiene 11 min). `ia.pista_caida`: texto opcional del aviso cuando la pasarela no responde.
 - **Estado:** el bot guarda lo que ya ha visto en la rama `estado` (`estado.json`). Para empezar de cero, borra esa rama.
@@ -85,3 +89,9 @@ El `schedule` de GitHub va como respaldo cada 15 minutos, pero no es fiable. Lo 
 ```
 python3 -m unittest discover -s tests -t .
 ```
+
+## Otras carpetas
+
+- **`chat/`** (1-dic, sin instalar): chat con FreeLLMAPI en el grupo de Telegram usando el mismo bot. Se instala en la LXC 118 con `chat/instalar.sh` (pide el token del bot y detecta el grupo). Uso: `/ia pregunta`, responder a un aviso del radar o escribir al bot por privado; `/nuevo` borra la memoria.
+- **`herramientas/rotar-clave-openhands.sh`** (5-dic): cambia la clave de la pasarela que usaba OpenHands (`UNI_API_KEY`), comprueba que las de admin y GitHub siguen igual y, si algo falla, deja todo como estaba.
+
