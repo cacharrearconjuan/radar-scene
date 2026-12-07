@@ -22,7 +22,7 @@ CAMPOS_GUARDADOS = ("clave", "tipo", "repo", "repo_cfg", "titulo", "tag", "url",
                     "estado_txt", "fw", "fw_ia", "resumen", "angulo", "competencia", "razones",
                     "sin_ia", "confirmado_por", "sin_verificar", "fw_nuevo", "fw_previo", "alias",
                     "para_que", "idea_titulo", "pasos", "ia_motivo", "frase", "versiones",
-                    "novedades", "tag_anterior")
+                    "novedades", "tag_anterior", "tier", "estrellas", "creado", "prerelease")
 
 
 def cargar_conf():
@@ -365,6 +365,11 @@ def completar_pendientes(e, conf, ctx, hueco):
         n["nivel"] = reglas.nivel(n["nota"], conf)
         if n["nivel"] == "descartado":
             e["pendientes"].remove(p)
+            continue
+        if n["nivel"] == "fuego":                  # con la IA sube a 🔥: sale ya, no en el resumen
+            e["pendientes"].remove(p)
+            e["cola"].append(compacto(n))
+            print(f"[ia] completado y sube a 🔥: {n.get('titulo')}")
             continue
         p.clear(); p.update(compacto(n))
         print(f"[ia] completado lo que iba sin IA: {n.get('titulo')}")
