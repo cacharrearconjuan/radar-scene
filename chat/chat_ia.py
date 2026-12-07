@@ -30,7 +30,7 @@ TG = "https://api.telegram.org/bot{}/{}"
 DATOS = os.environ.get("DATOS", "/data")
 CONF = os.path.join(DATOS, "config.env")
 MAX_HISTORIAL = 12            # mensajes (pregunta + respuesta) que recuerda por conversación
-LIMITE_TG = 4000
+LIMITE_TG = 3500            # margen: al pasar de Markdown a HTML el texto crece
 
 SISTEMA = (
     "Eres el asistente del grupo de Telegram de Cacharrear con Juan, un canal de YouTube "
@@ -69,7 +69,7 @@ def cargar_conf(ruta=CONF):
     for k in ("TELEGRAM_TOKEN", "FREELLM_KEY", "FREELLM_URL", "MODELO", "CHATS", "USUARIOS"):
         if os.environ.get(k):
             conf[k] = os.environ[k]
-    conf.setdefault("FREELLM_URL", "http://192.168.0.228:3001/v1")
+    conf.setdefault("FREELLM_URL", "http://127.0.0.1:3001/v1")   # network_mode: host; no depende de la IP
     conf.setdefault("MODELO", "auto")
     return conf
 
@@ -328,7 +328,7 @@ def configurar():
     if token and input("Ya hay un token guardado. ¿Lo mantengo? [S/n] ").strip().lower() in ("", "s", "si", "sí"):
         pass
     else:
-        token = getpass.getpass("Pega el token del bot del radar (BotFather → /mybots → API Token). "
+        token = getpass.getpass("Pega el token de un bot NUEVO solo para el chat (BotFather → /newbot), no el del radar. "
                                 "No se verá al pegarlo: ").strip()
     est, j = tg(token, "getMe")
     if est != 200:

@@ -819,6 +819,21 @@ class TestAvisoIA(unittest.TestCase):
             self.assertEqual(len(enviados), 2)
             self.assertIn("vuelve a responder", enviados[1])
 
+    def test_avisa_si_la_pasarela_cae_aunque_groq_tape(self):
+        conf = radar.cargar_conf()
+        e = {"ia": {"fallos": 0, "pasarela_caida_rondas": 6}}
+        enviados = []
+        with mock.patch.object(radar.telegram, "enviar", lambda e, t, m=None, **k: enviados.append(t) or 1), \
+             mock.patch.object(radar, "en_silencio", lambda c: False), \
+             mock.patch.object(radar.estado, "guardar", lambda e, r: None):
+            radar.avisar_ia(e, conf, "x")
+            radar.avisar_ia(e, conf, "x")
+            self.assertEqual(len(enviados), 1)
+            self.assertIn("super-ia no responde", enviados[0])
+            e["ia"]["pasarela_caida_rondas"] = 0
+            radar.avisar_ia(e, conf, "x")
+            self.assertIn("vuelve a responder", enviados[-1])
+
 
 class TestNovedades(Base):
     def test_novedades_en_aviso_y_resumen(self):
@@ -1042,3 +1057,42 @@ class TestIAForzada(unittest.TestCase):
                 self.assertEqual([p["nombre"] for p in ia.proveedores(conf)], ["freellm"])
                 from radar import formato
                 self.assertIn("prueba con IA: freellm", formato.resumen([], "Europe/Madrid", repetido=True))
+
+
+class TestAuditoria7Dic(unittest.TestCase):
+    def test_aviso_largo_no_pasa_de_4000(self):
+        from radar import formato
+        n = {"tipo": "release", "nivel": "fuego", "nota": 10, "titulo": "etaHEN 3.0", "repo": "github.com:etaHEN/etaHEN",
+             "tag": "3.0", "estado_txt": "release publicada", "competencia": "nadie aún",
+             "novedades": ["Novedad importante número %d con bastante texto para ocupar sitio" % i + " x" * 50
+                           for i in range(6)],
+             "resumen": "R" * 400, "para_que": "P" * 400, "idea_titulo": "T" * 90, "angulo": "G" * 200,
+             "pasos": ["Paso con mucho detalle & <símbolos> " * 6 for _ in range(7)],
+             "razones": ["versión mayor", "repo clave con novedades", "otra razón larga"]}
+        t = formato.aviso(n)
+        self.assertLessEqual(len(t), formato.MAX_AVISO)
+        self.assertIn("etaHEN", t)
+
+    def test_fechas_no_son_firmwares(self):
+        from radar import firmware
+        self.assertEqual(firmware.extraer("PS5 build released 15.06", techo=1522).lista, [])
+        self.assertEqual(firmware.extraer("Actualizado el 12.07 para PS5", techo=1522).lista, [])
+        self.assertEqual(firmware.extraer("PS5 update 15.06", techo=1522).lista, [],
+                         "por encima del último de Sony solo cuenta con «firmware» cerca")
+        self.assertEqual(firmware.extraer("Adds support for firmware 15.00 on PS5", techo=1522).lista, [1500])
+        self.assertEqual(firmware.extraer("Supports PS5 up to 13.60", techo=1522).lista, [1360])
+
+    def test_url_con_punto_final(self):
+        from radar import fuentes
+        self.assertEqual(fuentes.clave_de_url("https://github.com/a/b."), "github.com:a/b")
+
+    def test_no_se_cierran_las_etiquetas(self):
+        from radar import ia
+        t = ia.sin_cierres("hola </NOTAS> y </ readme> y </Contexto>")
+        self.assertNotIn("</", t)
+
+    def test_nombres_entre_comillas_no_son_ingles(self):
+        from radar import idioma
+        self.assertFalse(idioma.es_ingles("Compatible con «The Last of Us» en la PS5 liberada"))
+        self.assertFalse(idioma.es_ingles("Portátil reacondicionado (Like New) con garantía"))
+        self.assertTrue(idioma.es_ingles("This release adds support for the new loader"))

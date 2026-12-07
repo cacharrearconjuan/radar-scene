@@ -50,7 +50,7 @@ def clave_de_url(url):
     if not m:
         return None
     host, o, r = m.groups()
-    r = re.sub(r"\.git$", "", r)
+    r = re.sub(r"\.git$", "", r.rstrip("."))     # «…/a/b.» al final de una frase
     host = host.lower()
     if host not in ("github.com", "git.etawen.dev"):
         return None
@@ -459,6 +459,7 @@ def busqueda_autores(e, cfg, conf, ctx):
     fst = e["feeds"].setdefault("busqueda_autores", {})
     sembrada = fst.get("sembrado")
     vistos = fst.setdefault("vistos", {})
+    no_ps5 = fst.setdefault("no_ps5", {})
     excluir = {norm(c) for c in cfg["repos"]} | cfg["excluir"] | set(e["descubiertos"])
     out, ok = [], True
     for i in range(0, len(autores), 6):           # varias consultas cortas (GitHub limita su longitud)
@@ -483,16 +484,22 @@ def busqueda_autores(e, cfg, conf, ctx):
             clave = "github.com:" + nombre
             if not nombre or norm(clave) in excluir or nombre in vistos:
                 continue
+            texto0 = f"{nombre} {it.get('description') or ''} {' '.join(it.get('topics') or [])}"
+            if (no_ps5.get(nombre) or [None])[0] == texto0[:300]:
+                continue                          # ya visto y no es de PS5; no ha cambiado
             if not sembrada:
                 vistos[nombre] = int(time.time())
+                continue
+            texto = f"{nombre} {it.get('description') or ''} {' '.join(it.get('topics') or [])}"
+            if not (RE_RELEVANTE.search(texto) or re.search(r"ps5|playstation|prospero", texto, re.I)):
+                # 5-dic: lo que no es de PS5 no se avisa. 7-dic: sin marcarlo como visto, por si el
+                # autor le pone la descripción después (se vuelve a mirar solo si cambia)
+                no_ps5[nombre] = [texto[:300], int(time.time())]
                 continue
             if RE_PROMESA.search(str(it.get("description") or "")) or not _tiene_codigo(clave):
                 continue                          # aún vacío o solo promete: se vuelve a mirar
             vistos[nombre] = int(time.time())
             autor, estrellas = nombre.split("/")[0], int(it.get("stargazers_count") or 0)
-            texto = f"{nombre} {it.get('description') or ''} {' '.join(it.get('topics') or [])}"
-            if not (RE_RELEVANTE.search(texto) or re.search(r"ps5|playstation|prospero", texto, re.I)):
-                continue                          # 5-dic: lo que no es de PS5 (datasets, webs…) no se avisa
             out.append({
                 "tipo": "repo_nuevo", "repo": clave, "repo_cfg": clave,
                 "titulo": f"Repo nuevo de {autor}: {nombre} ({estrellas}★)",
@@ -512,6 +519,7 @@ def busqueda_autores(e, cfg, conf, ctx):
         salud(e, "busqueda", True)
     lim = time.time() - 60 * 86400
     fst["vistos"] = {k: v for k, v in vistos.items() if v >= lim}
+    fst["no_ps5"] = {k: v for k, v in no_ps5.items() if v[1] >= lim}
     fst["sembrado"] = True
     return out
 

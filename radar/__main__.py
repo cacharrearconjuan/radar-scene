@@ -732,6 +732,11 @@ def modo_ronda(e, cfg, conf, ruta):
                 st["ult_aviso"] = int(time.time())
     for n in ya + resumen:
         print(f"[{n['nivel']}] {n['nota']}/10 {n['titulo']} ({n['repo']}) {n.get('razones')}")
+    ia_e = e.setdefault("ia", {})
+    if ctx.get("pasarela_ok"):
+        ia_e["pasarela_caida_rondas"] = 0
+    elif ctx.get("pasarela_caida") and not ia_e.get("clave_rechazada"):
+        ia_e["pasarela_caida_rondas"] = ia_e.get("pasarela_caida_rondas", 0) + 1
     estado.guardar(e, ruta)
     enviar_cola(e, conf, ruta)
     enviar_resumen(e, cfg, conf, ruta)
@@ -764,6 +769,17 @@ def avisar_ia(e, conf, ruta):
     elif not ia_e.get("clave_rechazada") and ia_e.get("avisado_clave"):
         if telegram.enviar(e, "✅ super-ia vuelve a aceptar la clave del radar.", None, registrar=False):
             ia_e.pop("avisado_clave", None)
+    # La pasarela no responde (LXC, Docker o túnel caídos) aunque Groq directo tape el fallo
+    caida = ia_e.get("pasarela_caida_rondas", 0)
+    if caida >= conf["ia"].get("avisar_pasarela_tras_rondas", 6) and not ia_e.get("avisado_pasarela") \
+            and not en_silencio(conf):
+        if telegram.enviar(e, "⚠️ <b>super-ia no responde</b> desde hace un rato.\n"
+                              "El radar sigue con su respaldo (Groq directo), pero sin FreeLLMAPI. "
+                              "Revisa la LXC, Docker o el túnel de Tailscale.", None, registrar=False):
+            ia_e["avisado_pasarela"] = True
+    elif caida == 0 and ia_e.get("avisado_pasarela"):
+        if telegram.enviar(e, "✅ super-ia vuelve a responder.", None, registrar=False):
+            ia_e.pop("avisado_pasarela", None)
     estado.guardar(e, ruta)
 
 

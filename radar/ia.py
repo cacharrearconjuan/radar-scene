@@ -183,6 +183,14 @@ def _pedir_modelo(p, contenido):
     return out
 
 
+_RE_CIERRE = re.compile(r"</\s*(notas|readme|contexto|oferta|descripcion|repos)", re.I)
+
+
+def sin_cierres(txt):
+    """Texto de terceros: que nadie pueda cerrar nuestras etiquetas (</notas>, </README>…)."""
+    return _RE_CIERRE.sub(lambda m: "&lt;/" + m.group(1), str(txt or ""))
+
+
 def _extraer_json(txt):
     txt = re.sub(r"<think>.*?</think>", "", str(txt), flags=re.S)   # modelos que «piensan» en voz alta
     txt = re.sub(r"```(?:json)?", "", txt)
@@ -254,9 +262,10 @@ def enriquecer(n, e, conf, ctx, readme=""):
             n["ia_motivo"] = "sin tiempo en esta ronda"
             return None
         # Etiquetas: separan bien el material de terceros (y el modelo no lo toma por instrucciones)
-        contenido = (contexto(n, e, conf) + f"Repo/fuente: {n.get('repo')}\nTipo: {n.get('tipo')}\n"
-                     f"Versión: {n.get('tag')}\n<notas>\nTítulo: {n.get('titulo')}\n{str(n.get('texto') or '')[:3000]}\n</notas>\n\n"
-                     f"<readme>\n{str(readme or '(no disponible)')[:4000]}\n</readme>")
+        contenido = (contexto(n, e, conf) + f"Repo/fuente: {sin_cierres(n.get('repo'))}\nTipo: {n.get('tipo')}\n"
+                     f"<notas>\nVersión: {sin_cierres(n.get('tag'))}\nTítulo: {sin_cierres(n.get('titulo'))}\n"
+                     f"{sin_cierres(str(n.get('texto') or '')[:3000])}\n</notas>\n\n"
+                     f"<readme>\n{sin_cierres(str(readme or '(no disponible)')[:4000])}\n</readme>")
         motivos, out = [], None
         for p in proveedores(conf):
             nombre, timeout = p.get("nombre") or p["modelo"], p.get("timeout", 100)
@@ -283,6 +292,7 @@ def enriquecer(n, e, conf, ctx, readme=""):
                 out = _pedir_modelo(p, contenido)
                 if p.get("pasarela"):
                     e.setdefault("ia", {}).pop("clave_rechazada", None)   # la clave vuelve a valer
+                    ctx["pasarela_ok"] = True
                 if idioma.respuesta_en_ingles(out):
                     out = None                      # a Telegram solo llega castellano: probar el siguiente
                     raise FalloIA("respondió en inglés")

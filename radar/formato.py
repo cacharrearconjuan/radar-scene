@@ -73,7 +73,22 @@ def nombre_repo(n):
     return r.split(":", 1)[-1]
 
 
+MAX_AVISO = 4000          # Telegram corta en 4096: si se pasa, lo rechaza para siempre
+
+
 def aviso(n, prueba=False):
+    """Aviso suelto (🔥). Si es demasiado largo, se recortan primero pasos y luego novedades."""
+    texto = _aviso(n, prueba)
+    for pasos, nov in ((4, 4), (3, 3), (0, 3), (0, 0)):
+        if len(texto) <= MAX_AVISO:
+            return texto
+        texto = _aviso(n, prueba, max_pasos=pasos, max_nov=nov)
+    if len(texto) > MAX_AVISO:              # último recurso: cortar por una línea entera
+        texto = texto[:MAX_AVISO].rsplit("\n", 1)[0] + "\n…"
+    return texto
+
+
+def _aviso(n, prueba=False, max_pasos=7, max_nov=6):
     ic = ICONO.get(n.get("nivel"), "📋")
     tit = escape(titulo_bonito(n))
     rep = escape(nombre_repo(n))
@@ -95,7 +110,7 @@ def aviso(n, prueba=False):
     if n.get("confirmado_por"):
         lin.append("📰 Lo confirma: " + escape(", ".join(n["confirmado_por"])))
     lin.append(f"📺 Competencia: {escape(n.get('competencia', 'sin datos'))}")
-    nov = _lista(n.get("novedades"))[:6]
+    nov = _lista(n.get("novedades"))[:max_nov]
     if nov and n["tipo"] == "release":
         lin += ["", _cab_novedades(n)] + [f"• {escape(corta(v, 140))}" for v in nov]
     elif _solo_ingles(n.get("novedades")) and n["tipo"] == "release":
@@ -111,7 +126,7 @@ def aviso(n, prueba=False):
     else:
         angulo = _es(n.get("angulo")) or ANGULO.get(n["tipo"], "")
         lin.append(f"💡 Ángulo: {escape(angulo)}")
-    pasos = _lista(n.get("pasos"))
+    pasos = _lista(n.get("pasos"))[:max_pasos]
     if pasos:
         lin += ["", "👣 <b>Paso a paso</b> <i>(sacado del README por IA: compruébalo antes de grabar)</i>"]
         lin += [f"{i}. {escape(p)}" for i, p in enumerate(pasos, 1)]
