@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Chat con FreeLLMAPI desde el grupo de Telegram del radar.
 
-Corre en la LXC 118 (Docker, red del host) con el mismo bot del radar. El radar
-solo envía mensajes; este servicio es el único que lee (getUpdates), así que no
-se pisan.
+Corre en la LXC 118 (Docker, red del host) con un bot PROPIO, distinto del del radar
+(si compartieran bot, el radar podría tomar las respuestas del chat por suyas al comprobar
+un envío y repetir un aviso).
 
 Cuándo contesta:
   · /ia <pregunta>  (o /ia@bot) en el grupo
-  · al responder a cualquier mensaje del bot (p. ej. a un aviso del radar: «explícamelo»)
+  · al responder a cualquier mensaje de este bot
+  · con /ia al responder a un aviso del radar (el aviso va como contexto: «/ia explícamelo»)
   · al mencionar al bot (solo si Telegram se lo entrega: privacidad desactivada o bot admin)
   · en privado, siempre (solo a las personas autorizadas)
 /nuevo borra la memoria de la conversación; /ayuda explica el uso.
@@ -46,7 +47,8 @@ SISTEMA = (
 AYUDA = (
     "🤖 Chat con FreeLLMAPI\n\n"
     "• /ia tu pregunta → te contesto aquí\n"
-    "• Responde a cualquier mensaje mío (también a los avisos del radar) y pregúntame sobre él\n"
+    "• Responde a cualquier mensaje mío y pregúntame sobre él\n"
+    "• Para un aviso del radar: respóndele con /ia y tu pregunta (p. ej. /ia explícamelo)\n"
     "• En privado puedes escribirme directamente\n"
     "• /nuevo → olvido la conversación y empezamos de cero\n\n"
     "Recuerdo los últimos mensajes de cada conversación hasta que me reinician."

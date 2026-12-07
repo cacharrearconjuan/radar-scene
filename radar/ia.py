@@ -368,7 +368,7 @@ def _frase(s, n):
 
 
 def _limpio(s, n):
-    s = re.sub(r"https?://\S+", "", str(s or "")).strip()
+    s = re.sub(r"\s+", " ", re.sub(r"https?://\S+", "", str(s or ""))).strip()
     return s[:n]
 
 

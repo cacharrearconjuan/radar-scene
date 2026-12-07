@@ -1096,3 +1096,19 @@ class TestAuditoria7Dic(unittest.TestCase):
         self.assertFalse(idioma.es_ingles("Compatible con «The Last of Us» en la PS5 liberada"))
         self.assertFalse(idioma.es_ingles("Portátil reacondicionado (Like New) con garantía"))
         self.assertTrue(idioma.es_ingles("This release adds support for the new loader"))
+
+
+class TestAuditoria7DicB(unittest.TestCase):
+    def test_fechas_entre_explotable_y_sony(self):
+        from radar import firmware
+        self.assertEqual(firmware.extraer("PS5 update 14.06", techo=1522).lista, [])
+        self.assertEqual(firmware.extraer("PS5 exploit released: 14.00 support", techo=1522).lista, [1400])
+        self.assertEqual(firmware.extraer("Released 15.06: supports PS5 firmware 13.60", techo=1522).lista, [1360])
+
+    def test_limpio_sin_saltos(self):
+        from radar import ia
+        self.assertNotIn("\n", ia._limpio("línea uno\n<i>dos</i>\n\ntres", 100))
+
+    def test_ps5_con_numero_redondo_sigue_contando(self):
+        from radar import firmware
+        self.assertEqual(firmware.extraer("Works on PS5 14.00", techo=1522).lista, [1400])
