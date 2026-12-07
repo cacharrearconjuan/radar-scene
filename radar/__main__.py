@@ -175,9 +175,18 @@ def recoger(e, cfg, conf, ctx):
     # Descubiertos (tier C): primero los recién entrados en una lista; luego por turnos
     eq = Equivalencias(e, cfg)
     configurados = {norm(c) for c in cfg["repos"]}
+    hace_un_ano = time.time() - 365 * 86400
     for k in list(e["descubiertos"]):
-        if e["repos"].get(k, {}).get("muerto", 0) >= 3:      # 404 repetido: fuera
+        d, st = e["descubiertos"][k], e["repos"].get(k, {})
+        if st.get("muerto", 0) >= 3:                           # 404 repetido: fuera, con su ficha
             e["descubiertos"].pop(k, None)
+            e["repos"].pop(k, None)
+            continue
+        # 7-dic: los descubiertos sin actividad en un año salen (menos los de las listas, que se rehacen solas)
+        d.setdefault("desde", int(time.time()))
+        if d.get("origen") != "lista" and max(st.get("ult_rel_ts") or 0, d["desde"]) < hace_un_ano:
+            e["descubiertos"].pop(k, None)
+            e["repos"].pop(k, None)
     desc = sorted(k for k in e["descubiertos"]
                   if k not in cfg["excluir"] and eq.de(k) not in configurados and k not in configurados)
     prioridad = [k for k in ctx.get("prioridad", []) if k in e["descubiertos"]]

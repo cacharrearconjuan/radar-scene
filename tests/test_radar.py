@@ -1112,3 +1112,46 @@ class TestAuditoria7DicB(unittest.TestCase):
     def test_ps5_con_numero_redondo_sigue_contando(self):
         from radar import firmware
         self.assertEqual(firmware.extraer("Works on PS5 14.00", techo=1522).lista, [1400])
+
+
+class TestAuditoriaFinal(unittest.TestCase):
+    def test_rangos_sin_contexto_no_son_firmwares(self):
+        from radar import firmware
+        self.assertEqual(firmware.extraer("Latency 1.00 - 15.00 ms", techo=1522).lista, [])
+        self.assertEqual(firmware.extraer("Supports PS5 firmware 3.00 - 13.60", techo=1522).lista, [300, 1360])
+
+    def test_trocear_por_bloques(self):
+        from radar import formato
+        bloques = [f"⭐ repo{i}\n  línea 1 del repo{i}\n  línea 2 del repo{i}\nFIN{i}" for i in range(80)]
+        partes = formato.trocear("\n\n".join(bloques), limite=1000)
+        for p in partes:
+            self.assertEqual(p.count("⭐"), p.count("FIN"))
+
+    def test_respuesta_con_un_falso_positivo_vale(self):
+        from radar import idioma
+        r = {"resumen": "Nueva versión del cargador con soporte para el firmware 13.60.",
+             "para_que_sirve": "Adaptador USB-C plug and play para la consola liberada",
+             "en_una_frase": "Cargador nuevo con soporte ampliado."}
+        self.assertFalse(idioma.respuesta_en_ingles(r))
+
+    def test_pasarela_colgada_cuenta_como_caida(self):
+        from radar import ia
+        conf = radar.cargar_conf()
+        llamadas = []
+
+        def pedir(p, contenido, *resto):
+            llamadas.append(p["nombre"])
+            if p.get("pasarela"):
+                raise ia.FalloIA("tiempo agotado (90 s)")
+            return {"resumen": "Sale la versión 2.0 del cargador.", "nota": 7, "disponible": True}
+        env = {"SUPER_IA_URL": "https://ia.example/v1", "SUPER_IA_KEY": "k", "GROQ_API_KEY": "g"}
+        ctx = {}
+        with mock.patch.dict(os.environ, env), mock.patch.object(ia, "_pedir_modelo", pedir), \
+                mock.patch.object(ia, "pasarela_viva", lambda p: False), \
+                mock.patch.object(ia.time, "sleep", lambda s: None):
+            os.environ.pop("RADAR_IA", None)
+            n = {"tipo": "release", "repo": "x", "titulo": "Loader 2.0", "tag": "2.0", "texto": "notas"}
+            ia.enriquecer(dict(n), {"ia": {}}, conf, ctx)
+            ia.enriquecer(dict(n), {"ia": {}}, conf, ctx)
+        self.assertTrue(ctx.get("pasarela_caida"))
+        self.assertEqual(llamadas.count("freellm"), 1, "la segunda novedad no vuelve a esperar a la pasarela")

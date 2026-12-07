@@ -310,6 +310,9 @@ def enriquecer(n, e, conf, ctx, readme=""):
                     elif re.match(r"HTTP 50[234]", str(ex)) and not pasarela_viva(p):
                         motivos[-1] = f"{nombre}: sin conexión con super-ia ({ex})"
                         ctx["pasarela_caida"] = True    # 502-504 y tampoco responde /models
+                    elif "tiempo agotado" in str(ex) and not pasarela_viva(p):
+                        motivos[-1] = f"{nombre}: super-ia no contesta ({ex})"
+                        ctx["pasarela_caida"] = True    # colgada (no rechaza la conexión): no esperar otra vez
             finally:
                 ctx["ia_segundos"] = ctx.get("ia_segundos", 0) + time.time() - t0
         if out is None:

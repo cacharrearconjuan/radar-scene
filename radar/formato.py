@@ -250,14 +250,18 @@ def _detalle(x):
 
 
 def trocear(texto, limite=3500):
+    """Por bloques separados por una línea en blanco (un ⭐ no se parte); un bloque enorme, por líneas."""
     if len(texto) <= limite:
         return [texto]
     partes, actual = [], ""
-    for linea in texto.split("\n"):
-        if len(actual) + len(linea) + 1 > limite and actual:
-            partes.append(actual)
-            actual = ""
-        actual += ("\n" if actual else "") + linea
+    for bloque in texto.split("\n\n"):
+        trozos = [bloque] if len(bloque) <= limite else bloque.split("\n")
+        sep = "\n\n" if len(trozos) == 1 else "\n"
+        for t in trozos:
+            if actual and len(actual) + len(t) + 2 > limite:
+                partes.append(actual)
+                actual = ""
+            actual += (sep if actual else "") + t
     if actual:
         partes.append(actual)
     return partes

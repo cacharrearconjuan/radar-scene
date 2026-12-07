@@ -44,7 +44,7 @@ def es_ingles(texto):
     if _ACENTOS.search(t):
         es += 1
     if es == 0:
-        return en >= 1
+        return en >= 2       # 7-dic: «Adaptador USB-C plug and play» no es inglés por un «and»
     return en >= 2 and en > es * 1.5
 
 
@@ -65,7 +65,9 @@ def respuesta_en_ingles(obj):
     if not ts:
         return False
     malos = sum(es_ingles(t) for t in ts)
-    return malos >= max(1, len(ts) / 3)
+    if len(ts) <= 2:
+        return malos == len(ts)          # con 1-2 textos, todos (un falso positivo no tira la respuesta)
+    return malos >= max(2, len(ts) / 3)
 
 
 def solo_castellano(lista):

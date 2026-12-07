@@ -124,8 +124,10 @@ def trocear(texto, limite=LIMITE_TG):
             corte = texto.rfind("\n", 0, limite)
         if corte < limite // 2:
             corte = limite
-        partes.append(texto[:corte])
-        texto = texto[corte:].lstrip("\n")
+        parte, texto = texto[:corte], texto[corte:].lstrip("\n")
+        if parte.count("```") % 2:              # cortado dentro de un bloque de código: cerrarlo y reabrirlo
+            parte, texto = parte + "\n```", "```\n" + texto
+        partes.append(parte)
     return partes + [texto] if texto else partes
 
 
@@ -163,7 +165,7 @@ def clave(msg):
 
 def preguntar(conf, mensajes):
     url = conf["FREELLM_URL"].rstrip("/") + "/chat/completions"
-    est, j = http_json(url, {"model": conf["MODELO"], "messages": mensajes, "max_tokens": 2000,
+    est, j = http_json(url, {"model": conf["MODELO"], "messages": mensajes, "max_tokens": 3000,
                              "temperature": 0.5},
                        {"Authorization": "Bearer " + conf.get("FREELLM_KEY", "")}, timeout=180)
     if est != 200:
@@ -171,7 +173,7 @@ def preguntar(conf, mensajes):
         raise RuntimeError(f"HTTP {est} {err.get('message', '') if isinstance(err, dict) else err}"[:200])
     elec = (j.get("choices") or [{}])[0]
     m = elec.get("message") or {}
-    texto = (m.get("content") or "").strip() or (m.get("reasoning_content") or "").strip()
+    texto = (m.get("content") or "").strip()      # 7-dic: nunca el razonamiento interno (suele ir en inglés)
     texto = re.sub(r"<think>.*?</think>", "", texto, flags=re.S).strip()
     if not texto:
         raise RuntimeError(f"respuesta vacía (fin: {elec.get('finish_reason')})")
@@ -299,7 +301,10 @@ class Chat:
             for u in j.get("result", []):
                 offset = u["update_id"] + 1
                 msg = u.get("message")
-                if not msg or (msg.get("from") or {}).get("is_bot"):
+                if not msg:
+                    continue
+                anonimo = str((msg.get("sender_chat") or {}).get("id")) == str((msg.get("chat") or {}).get("id"))
+                if (msg.get("from") or {}).get("is_bot") and not anonimo:   # admin anónimo del grupo, sí
                     continue
                 d = disparo(msg, self.bot)
                 if not d:

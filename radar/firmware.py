@@ -125,6 +125,11 @@ def extraer(texto, tag=None, techo=None, estricto=False):
                 ocupado.append(m.span())
                 continue
             a, b = _num(m.group(1), m.group(2)), _num(m.group(3), m.group(4))
+            ventana = frase[max(0, m.start() - 30): m.end() + 30]
+            if not RE_CONTEXTO.search(ventana):
+                continue                    # 7-dic: «1.00 - 15.00 ms» no es un rango de firmwares
+            if b > techo - 100 and not RE_FW_FUERTE.search(ventana):
+                continue
             if 100 <= a <= techo and 100 <= b <= techo and a <= b:
                 vals.update((a, b))
                 ocupado.append(m.span())
