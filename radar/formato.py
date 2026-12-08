@@ -98,6 +98,13 @@ def _aviso(n, prueba=False, max_pasos=7, max_nov=6):
     if n.get("tag") and n["tipo"] == "release" and escape(n["tag"]) not in tit:
         cab += f" <code>{escape(n['tag'])}</code>"
     lin = [("🧪 <b>PRUEBA</b>\n" if prueba else "") + cab, ""]
+    para, que = _es(n.get("para_que")), _es(n.get("resumen"))
+    if para:
+        lin.append(f"🛠️ <b>Para qué sirve:</b> {escape(para)}")
+    if que and que != para:
+        lin.append(f"📝 <b>Qué es:</b> {escape(que)}")
+    if para or (que and que != para):
+        lin.append("")
     lin.append(f"📌 Estado: {escape(n.get('estado_txt', ''))}"
                + (" · ⚠️ sin verificar" if n.get("sin_verificar") else ""))
     fw = firmware.Fw(n.get("fw") or [])
@@ -115,10 +122,6 @@ def _aviso(n, prueba=False, max_pasos=7, max_nov=6):
         lin += ["", _cab_novedades(n)] + [f"• {escape(corta(v, 140))}" for v in nov]
     elif _solo_ingles(n.get("novedades")) and n["tipo"] == "release":
         lin += ["", "🆕 <i>Las notas de esta versión solo están en inglés: míralas en el enlace.</i>"]
-    if _es(n.get("resumen")):
-        lin += ["", f"📝 <b>Qué es:</b> {escape(n['resumen'])}"]
-    if _es(n.get("para_que")):
-        lin.append(f"🛠️ <b>Para qué sirve:</b> {escape(n['para_que'])}")
     if _es(n.get("idea_titulo")):
         lin += ["", f"🎬 <b>Idea de vídeo:</b> «{escape(n['idea_titulo'])}»"]
         if _es(n.get("angulo")):
@@ -216,8 +219,14 @@ def _cab_novedades(x):
 
 
 def _detalle(x):
-    """Bloque largo de un ⭐: novedades, idea de vídeo, qué es, para qué sirve, firmware, competencia y pasos."""
+    """Bloque largo de un ⭐: para qué sirve, qué es, novedades, idea de vídeo, firmware, competencia y pasos."""
     out = []
+    para = _es(x.get("para_que"))
+    que = _es(x.get("resumen")) or _es(x.get("frase"))
+    if para:
+        out.append(f"🛠️ <b>Para qué sirve:</b> {escape(corta(para, 400))}")
+    if que and que != para:
+        out.append(f"📝 <b>Qué es:</b> {escape(corta(que, 400))}")
     nov = _lista(x.get("novedades"))[:6]
     if nov and x.get("tipo") == "release":
         out.append(_cab_novedades(x))
@@ -228,11 +237,6 @@ def _detalle(x):
         out.append(f"🎬 <b>Vídeo:</b> «{escape(x['idea_titulo'])}»")
         if _es(x.get("angulo")):
             out.append(f"🎙️ Gancho: {escape(corta(x['angulo'], 200))}")
-    que = _es(x.get("resumen")) or _es(x.get("frase"))
-    if que:
-        out.append(f"📝 <b>Qué es:</b> {escape(corta(que, 400))}")
-    if _es(x.get("para_que")) and x.get("para_que") != que:
-        out.append(f"🛠️ <b>Para qué sirve:</b> {escape(corta(x['para_que'], 400))}")
     fw = _fw_texto(x)
     if fw:
         out.append(f"🎯 Firmware: {escape(fw)}")
