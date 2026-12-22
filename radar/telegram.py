@@ -38,7 +38,10 @@ def _no_llego(r):
 
 
 def boton(url, texto="🔗 Abrir"):
-    return {"inline_keyboard": [[{"text": texto, "url": url}]]}
+    u = str(url or "")
+    if not u.startswith(("https://", "http://")):
+        return None
+    return {"inline_keyboard": [[{"text": texto, "url": u}]]}
 
 
 def ya_llego(e, markup, limite=60):

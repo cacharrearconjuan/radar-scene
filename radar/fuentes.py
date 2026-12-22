@@ -35,7 +35,8 @@ def rss_ts(s):
         return iso_ts(s)
 
 
-RE_FUENTE = re.compile(r"https?://(github\.com|git\.etawen\.dev|[\w.-]+)/([\w.-]+)/([\w.-]+)")
+RE_FUENTE = re.compile(r"https?://(github\.com|git\.etawen\.dev|codeberg\.org|[\w.-]+)/([^/?#\s]+)/([^/?#\s]+)")
+RE_SEG_REPO = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
 NO_REPOS = {"sponsors", "topics", "orgs", "settings", "features", "marketplace", "apps", "login",
@@ -52,7 +53,13 @@ def clave_de_url(url):
     host, o, r = m.groups()
     r = re.sub(r"\.git$", "", r.rstrip("."))     # «…/a/b.» al final de una frase
     host = host.lower()
-    if host not in ("github.com", "git.etawen.dev"):
+    if host not in ("github.com", "git.etawen.dev", "codeberg.org"):
+        return None
+    if not o or not r or o in (".", "..") or r in (".", "..") or ".." in o or ".." in r:
+        return None
+    if o.startswith(".") or o.endswith("."):
+        return None
+    if not RE_SEG_REPO.fullmatch(o) or not RE_SEG_REPO.fullmatch(r):
         return None
     if o.lower() in NO_REPOS:
         return None
@@ -576,7 +583,7 @@ def sony(e, conf, ctx):
 
 
 # ------------------------------------------------------------ prensa (RSS)
-RE_ENLACE_LARGO = re.compile(r"https?://(?:github\.com|git\.etawen\.dev)/[\w.-]+/[\w.-]+[^\s\"'<>)]*")
+RE_ENLACE_LARGO = re.compile(r"https?://(?:github\.com|git\.etawen\.dev|codeberg\.org)/[\w.-]+/[\w.-]+[^\s\"'<>)]*")
 RE_DESCARGA = re.compile(r"/releases|/archive/|\.(elf|bin|zip|7z|pkg|js|lua)(\b|$)", re.I)
 
 

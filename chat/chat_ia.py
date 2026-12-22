@@ -25,12 +25,13 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections import deque
+from collections import OrderedDict, deque
 
 TG = "https://api.telegram.org/bot{}/{}"
 DATOS = os.environ.get("DATOS", "/data")
 CONF = os.path.join(DATOS, "config.env")
 MAX_HISTORIAL = 12            # mensajes (pregunta + respuesta) que recuerda por conversación
+MAX_CONVERSACIONES = 100      # tope LRU de conversaciones en memoria
 LIMITE_TG = 3500            # margen: al pasar de Markdown a HTML el texto crece
 
 SISTEMA = (
@@ -56,6 +57,12 @@ AYUDA = (
 
 
 # ---------------------------------------------------------------- utilidades
+
+def _sin_urls(texto):
+    s = re.sub(r"https?://(?:[^/\s?#@]+@)?(\[[0-9A-Fa-f:]+\]|[^/\s?#:]+)(?::\d+)?(?:[/?#][^\s<>\"'\)\]]*)?", r"\1", str(texto or ""), flags=re.I)
+    s = re.sub(r"/bot\d+:[A-Za-z0-9_-]+", "/bot***", s)
+    return re.sub(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])", "[ip]", s)
+
 
 def cargar_conf(ruta=CONF):
     conf = {}
@@ -107,11 +114,19 @@ def a_html(texto):
             out.append("<pre>" + html.escape(b.strip("\n")) + "</pre>")
             continue
         b = html.escape(b, quote=False)
+        codigos = []
+
+        def _guardar_codigo(m):
+            codigos.append(m.group(1))
+            return f"\x00CODE{len(codigos) - 1}\x00"
+
+        b = re.sub(r"`([^`\n]+)`", _guardar_codigo, b)
         b = re.sub(r"(?m)^#{1,6}\s*(.+)$", r"<b>\1</b>", b)
         b = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", b)
         b = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<i>\1</i>", b)
-        b = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", b)
         b = re.sub(r"(?m)^(\s*)[-*]\s+", r"\1• ", b)
+        for idx, c in enumerate(codigos):
+            b = b.replace(f"\x00CODE{idx}\x00", f"<code>{c}</code>")
         out.append(b)
     return "".join(out).strip()
 
@@ -188,7 +203,7 @@ class Chat:
         self.token = conf["TELEGRAM_TOKEN"]
         self.chats = ids(conf.get("CHATS"))
         self.usuarios = ids(conf.get("USUARIOS"))
-        self.hist = {}
+        self.hist = OrderedDict()
         self.cerrojo = threading.Lock()
         self.cupo = threading.Semaphore(3)
         est, j = tg(self.token, "getMe")
@@ -240,6 +255,8 @@ class Chat:
             contenido = f"Mensaje citado (lo escribió {quien}):\n<<<\n{cita[:3500]}\n>>>\n\n{contenido}"
         nombre = (msg.get("from") or {}).get("first_name") or "alguien"
         with self.cerrojo:
+            if k in self.hist:
+                self.hist.move_to_end(k)
             previo = list(self.hist.get(k, []))
         mensajes = [{"role": "system", "content": SISTEMA}] + previo + \
                    [{"role": "user", "content": f"[{nombre}] {contenido}"}]
@@ -249,12 +266,20 @@ class Chat:
         try:
             respuesta, modelo = preguntar(self.conf, mensajes)
         except Exception as ex:                                  # noqa: BLE001 — se informa en el grupo
-            print(f"[chat] fallo de la IA: {ex}", flush=True)
-            return self.enviar(msg, f"⚠️ FreeLLMAPI no ha contestado ({str(ex)[:120]}). Prueba otra vez en un rato.")
+            err = _sin_urls(ex)[:120]
+            print(f"[chat] fallo de la IA: {err}", flush=True)
+            return self.enviar(msg, f"⚠️ FreeLLMAPI no ha contestado ({err}). Prueba otra vez en un rato.")
         finally:
             parar.set()
         with self.cerrojo:
-            h = self.hist.setdefault(k, deque(maxlen=MAX_HISTORIAL))
+            h = self.hist.get(k)
+            if h is None:
+                h = deque(maxlen=MAX_HISTORIAL)
+                self.hist[k] = h
+            else:
+                self.hist.move_to_end(k)
+            while len(self.hist) > MAX_CONVERSACIONES:
+                self.hist.popitem(last=False)
             h.append({"role": "user", "content": f"[{nombre}] {contenido}"})
             h.append({"role": "assistant", "content": respuesta})
         pie = f"\n\n— {modelo.split('/')[-1]} · {int(time.time() - t0)} s" if modelo else ""
@@ -368,16 +393,18 @@ def configurar():
         for u in j.get("result", []):
             offset = u["update_id"] + 1
             m = u.get("message") or {}
-            if m.get("chat", {}).get("type") in ("group", "supergroup") and \
-                    (m.get("text") or "").lower().startswith("/ia"):
-                chat, usuario = m["chat"], m.get("from", {})
+            if m.get("chat", {}).get("type") in ("group", "supergroup"):
+                d = disparo(m, bot)
+                if d and d[0] == "ia":
+                    chat, usuario = m["chat"], m.get("from", {})
     if not chat:
         sys.exit("❌ No me ha llegado el mensaje. Comprueba que el bot sigue en el grupo y repite.")
     tg(token, "getUpdates", {"offset": offset, "timeout": 0})       # lo marco como leído
     print(f"✅ Grupo: «{chat.get('title')}» · tú: {usuario.get('first_name')}")
 
     os.makedirs(DATOS, exist_ok=True)
-    with open(CONF, "w", encoding="utf-8") as f:
+    fd = os.open(CONF, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(f"TELEGRAM_TOKEN={token}\nFREELLM_KEY={clave_ia}\nFREELLM_URL={conf['FREELLM_URL']}\n"
                 f"MODELO={conf['MODELO']}\nCHATS={chat['id']}\nUSUARIOS={usuario.get('id', '')}\n")
     os.chmod(CONF, 0o600)

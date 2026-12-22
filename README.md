@@ -49,8 +49,9 @@ Si la IA no responde, el aviso sale igual, marcado «(sin IA)», y en las rondas
 | `TELEGRAM_CHAT_ID` | el chat_id del grupo (con el `-`) |
 | `SUPER_IA_URL` | la Base URL de la pasarela de IA, terminada en `/v1` (opcional) |
 | `SUPER_IA_KEY` | la clave de la pasarela pensada para GitHub: la `GH_ACTIONS_KEY` del `.env` de la LXC, **no** la de OpenHands (opcional) |
-| `OPENROUTER_API_KEY` | clave de OpenRouter (openrouter.ai, gratis: 50 peticiones/día con modelos `:free`): respaldo si fallan Groq y la pasarela (opcional) |
+| `OPENROUTER_API_KEY` | clave de OpenRouter (openrouter.ai, gratis: 50 peticiones/día con modelos `:free`): respaldo si fallan Groq, Gemini y la pasarela (opcional) |
 | `GROQ_API_KEY` | clave de Groq (console.groq.com, gratis): la IA va directa a Groq sin depender de la pasarela (opcional) |
+| `GEMINI_API_KEY` | clave de Google AI Studio (opcional): respaldos `gemini-3.5-flash-lite` y `gemini-3.1-flash-lite` detrás de Groq y delante de OpenRouter |
 
 ### 3. Primera prueba
 **Actions → radar → Run workflow**:
@@ -79,10 +80,10 @@ El `schedule` de GitHub va como respaldo cada 15 minutos, pero no es fiable. Lo 
   - `fuego_rompe_silencio`: si los 🔥 llegan de madrugada.
   - `umbral_fuego`: nota mínima para avisar al momento.
   - `umbrales_estrellas`: estrellas que tiene que alcanzar un repo nuevo.
-  - `ia.proveedores`: lista ordenada de IAs OpenAI-compatibles; se prueba una tras otra hasta que una responde. Cada una con `nombre`, `url` (o `url_env`), `key_env` (secreto con la clave), `modelo`, `timeout`, `max_tokens`, `parametros`, `separacion` (segundos entre llamadas que comparten `cupo`), `pasarela` (va por super-ia) y `omitir_si` (no usarla si otra está configurada). Las que no tienen su secreto se saltan. Por defecto (1-dic): `freellm` (FreeLLMAPI por super-ia) → Groq directo → `groq` de super-ia (solo si no hay Groq directo) → OpenRouter (`openrouter/free`). El `auto` de super-ia se quitó el 7-dic (no respondía). Para probar una sola: Run workflow con `ia` = `freellm`, `groq-directo` u `openrouter`.
+  - `ia.proveedores`: lista ordenada de IAs OpenAI-compatibles; se prueba una tras otra hasta que una responde. Cada una con `nombre`, `url` (o `url_env`), `key_env` (secreto con la clave), `modelo`, `timeout`, `max_tokens`, `parametros`, `separacion` (segundos entre llamadas que comparten `cupo`), `pasarela` (va por super-ia) y `omitir_si` (no usarla si otra está configurada). Las que no tienen su secreto se saltan. Orden: `freellm` (FreeLLMAPI por super-ia) → `groq-directo` (15 s de separación y reintento corto ante 429) → `groq` de super-ia (solo si no hay Groq directo) → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `openrouter` (`openrouter/free`). Para probar una sola: Run workflow con `ia` = `freellm`, `groq-directo` u `openrouter`.
   - `ia.nota_minima` (3) y `ia.max_llamadas` (4): desde qué nota pasa una novedad por la IA y cuántas como mucho por ronda (primero las de más nota).
   - `ia.segundos_ronda` (420): tiempo máximo de IA por ronda, esperas incluidas (el paso tiene 11 min). `ia.pista_caida`: texto opcional del aviso cuando la pasarela no responde.
-- **Estado:** el bot guarda lo que ya ha visto en la rama `estado` (`estado.json`). Para empezar de cero, borra esa rama.
+- **Estado:** ambos radares usan el script compartido `herramientas/estado.sh` con cabecera HTTP efímera para guardar su estado JSON en ramas huérfanas de un solo commit (`estado` y `estado-informatica`). Para empezar de cero, borra la rama correspondiente.
 
 ## Pruebas
 
@@ -96,13 +97,14 @@ python3 -m unittest discover -s tests -t .
 - **`herramientas/rotar-clave-openhands.sh`** (5-dic): cambia la clave de la pasarela que usaba OpenHands (`UNI_API_KEY`), comprueba que las de admin y GitHub siguen igual y, si algo falla, deja todo como estaba.
 
 
-## 💻 Radar de informática (rama `radar-informatico`)
+## 💻 Radar de informática (unificado en `main`)
 
 Resumen diario a las **16:00** (Madrid), al mismo grupo, con repos de informática interesantes para vídeos de técnico informático.
 
-- **Código:** `radar/informatica.py` en la rama `radar-informatico`. El flujo `.github/workflows/informatica.yml` vive en `main` (GitHub solo lanza flujos de la rama por defecto) y hace checkout de `radar-informatico`. Modos: `resumen`, `prueba` y `diagnostico`.
-- **Fuentes:** `github.com/trending` (diario y semanal), repos nuevos de 7 días con 150★ o más, y temas de 30 días: self-hosted, homelab, sysadmin, windows, networking, cybersecurity, privacy, docker, llm, fire-tv, scrcpy, yt-dlp, sponsorblock, retroarch, winget, windows-11, mcp y wireguard.
+- **Código:** `radar/informatica.py` en la rama única `main`. El flujo `.github/workflows/informatica.yml` ejecuta directamente desde `main` con jobs separados de solo lectura (`prueba`, `diagnostico`) y escritura (`resumen`).
+- **Categorías:** Windows y utilidades, Descargas y multimedia, Tele/Fire TV/Kodi/Android, **Homelab, NAS y servidores**, Redes/privacidad/seguridad, IA gratis y agentes, Emulación y retro, y Discos/copias/hardware.
+- **Fuentes:** `github.com/trending` (diario, semanal y mensual; también entran picos fuertes ≥150★ hoy / ≥400★ semana o si aparecen en búsqueda), búsquedas temáticas de GitHub (incluyendo homelab, Proxmox, OpenMediaVault, Immich, Portainer, Jellyfin, Stremio, Tailscale, WireGuard y Ventoy), **Hacker News (`Show HN`)** vía Algolia (≥100 puntos, últimos 48 h) y vigilancia con `ETag` de **releases estables de herramientas clave** (`yt-dlp`, `scrcpy`, `rufus`, `Ventoy`, `winutil`, `Win11Debloat`, `tailscale`, `jellyfin`, `immich`, `localsend`, `rustdesk`).
 - **Filtro:** fuera cripto, malware, cracks, activadores, trampas y PS5.
-- **IA:** una llamada con 18 candidatos y los mismos proveedores que la scene; devuelve los útiles con nota 6 o más (categoría, para qué sirve, idea de vídeo y dificultad). Si falla o deja menos de 3, plan B con los que más suben. Sin IA no se copian descripciones en inglés.
-- **Mensaje:** como mucho 8 repos, agrupados por categoría. Un repo enviado no se repite en 120 días (estado en la rama `estado-informatica`).
+- **IA:** una llamada con hasta **28 candidatos** (14 plazas reservadas a búsquedas temáticas / HN) y los mismos proveedores que la scene; devuelve los útiles con nota 6 o más (categoría, para qué sirve, idea de vídeo y dificultad). Si falla o deja menos de 3, plan B con los que más suben. Segunda llamada para los pasos usando hasta 1.200 caracteres de cada README. Sin IA no se copian descripciones en inglés.
+- **Mensaje:** como mucho **8 repos**, agrupados por categoría, más el bloque compacto `🆕 Versiones nuevas de herramientas clave` si hay lanzamientos nuevos. Envío idempotente con congelado previo de `trozos_pendientes` y recuperación `en_curso` (sin duplicados). Un repo enviado no se repite en 120 días (estado en la rama `estado-informatica`).
 - **Lanzamiento:** cron-job.org a las 16:00 (POST a `/actions/workflows/informatica.yml/dispatches` con `{"ref":"main","inputs":{"modo":"resumen"}}`), con `schedule` de respaldo.

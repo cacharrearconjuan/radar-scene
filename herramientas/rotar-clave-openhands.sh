@@ -4,6 +4,7 @@
 # Vale para api.yaml con la clave escrita o con ${UNI_API_KEY} (sale de .env).
 # Uso (consola de la LXC 118):  sh /root/rotar-clave-openhands.sh
 set -eu
+umask 077
 DIR=${DIR:-/opt/super-ia}
 ENV="$DIR/.env"
 YAML="$DIR/uniapi/api.yaml"
@@ -21,7 +22,7 @@ elif grep -qF -- '${UNI_API_KEY}' "$YAML"; then MODO=env
 else echo "❌ api.yaml no usa la clave de OpenHands ni \${UNI_API_KEY}: no sigo (pásame la salida)"; exit 1; fi
 
 if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="docker-compose"; fi
-codigo() { curl -s -o /dev/null -w '%{http_code}' -m 10 -H "Authorization: Bearer $1" "$URL" || echo 000; }
+codigo() { printf 'header = "Authorization: Bearer %s"\n' "$1" | curl -s -o /dev/null -w '%{http_code}' -m 10 -K - "$URL" || echo 000; }
 recrear() { (cd "$DIR" && $DC up -d --no-deps uni-api >/dev/null 2>&1) || docker restart uni-api >/dev/null 2>&1 || true; }
 if [ "$MODO" = env ]; then
   (cd "$DIR" && $DC config --services 2>/dev/null | grep -qx uni-api) || {
@@ -79,3 +80,4 @@ fi
 printf '¿Vas a volver a usar OpenHands y quieres ver la clave nueva para pegarla allí? [s/N] '
 { read -r R </dev/tty; } 2>/dev/null || R=n
 case "$R" in s|S|si|sí) echo; echo "$NUEVA"; echo; echo "Pégala en OpenHands y borra esta pantalla (clear).";; *) echo "Vale, no la enseño. Está en $ENV (UNI_API_KEY).";; esac
+echo "ℹ️  Cuando verifiques que todo funciona bien, borra las copias con la clave antigua: rm -f \"$ENV.antes-rotar-$FECHA\" \"$YAML.antes-rotar-$FECHA\""

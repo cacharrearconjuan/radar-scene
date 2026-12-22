@@ -151,8 +151,7 @@ def recoger(e, cfg, conf, ctx):
         try:
             out.extend(f(*a) or [])
         except Exception as ex:
-            print(f"[{nombre}] error: {type(ex).__name__}: {ex}")
-            traceback.print_exc()
+            print(f"[{nombre}] error: {type(ex).__name__}: {red.sin_urls(ex)}")
             estado.salud(e, nombre.split(":")[0], False, type(ex).__name__)
 
     todo = ctx.get("todo")
@@ -275,8 +274,7 @@ def evaluar(novedades, e, cfg, conf, ctx):
                     continue
             candidatas.append(n)
         except Exception as ex:
-            print(f"[evaluar] {type(ex).__name__}: {ex} en {n.get('titulo')!r}")
-            traceback.print_exc()
+            print(f"[evaluar] {type(ex).__name__}: {red.sin_urls(ex)} en {red.sin_urls(n.get('titulo'))!r}")
 
     # Artículos sobre algo detectado en esta misma ronda: solo confirman
     propias = {n["grupo"]: n for n in candidatas if n["tipo"] != "articulo"}
@@ -342,8 +340,7 @@ def evaluar(novedades, e, cfg, conf, ctx):
             _actualizar_fw(n, e, cfg, conf)
             (ya if n["nivel"] == "fuego" else resumen).append(n)
         except Exception as ex:
-            print(f"[evaluar] {type(ex).__name__}: {ex} en {n.get('titulo')!r}")
-            traceback.print_exc()
+            print(f"[evaluar] {type(ex).__name__}: {red.sin_urls(ex)} en {red.sin_urls(n.get('titulo'))!r}")
     completar_pendientes(e, conf, ctx, conf["ia"].get("max_llamadas", 3) - llamadas_ia)
     return ya, resumen
 
@@ -860,15 +857,15 @@ def modo_repetir_resumen(e, cfg, conf, ruta):
             n["nivel"] = reglas.nivel(n["nota"], conf)
             if n["nivel"] in ("descartado", "fuego"):
                 continue
-            if True:                         # al repetir, la IA repasa todo (es algo puntual)
-                _completar_cambios(n, ctx)
-                res = ia.enriquecer(n, e, conf, ctx, readme=_readme(n, ctx))
-                if not ia.combinar(n, res, conf["umbral_fuego"]):
-                    print(f"[repetir] la IA lo descarta: {n.get('titulo')}")
-                    continue
-                n["nivel"] = reglas.nivel(n["nota"], conf)
-                if n["nivel"] in ("descartado", "fuego"):
-                    continue
+            # Al repetir, la IA repasa todo (es algo puntual)
+            _completar_cambios(n, ctx)
+            res = ia.enriquecer(n, e, conf, ctx, readme=_readme(n, ctx))
+            if not ia.combinar(n, res, conf["umbral_fuego"]):
+                print(f"[repetir] la IA lo descarta: {n.get('titulo')}")
+                continue
+            n["nivel"] = reglas.nivel(n["nota"], conf)
+            if n["nivel"] in ("descartado", "fuego"):
+                continue
             _novedades_sin_ia(n)
             items.append(n)
         except Exception as ex:

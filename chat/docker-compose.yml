@@ -5,9 +5,16 @@ services:
     container_name: chat-ia
     restart: unless-stopped
     network_mode: host          # llega a FreeLLMAPI en 127.0.0.1:3001, como la propia LXC
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m
     volumes:
       - ./chat_ia.py:/app/chat_ia.py:ro
-      - ./datos:/data
+      - ./datos:/data:ro
     command: ["python", "-u", "/app/chat_ia.py"]
     mem_limit: 64m
     logging:

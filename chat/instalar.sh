@@ -1,7 +1,7 @@
 #!/bin/sh
 # Instala o actualiza el chat con FreeLLMAPI en la LXC 118.
 #   curl -fsSL https://raw.githubusercontent.com/cacharrearconjuan/radar-scene/main/chat/instalar.sh -o /root/instalar-chat-ia.sh && sh /root/instalar-chat-ia.sh
-set -e
+set -eu
 RAW=https://raw.githubusercontent.com/cacharrearconjuan/radar-scene/main/chat
 DIR=/opt/chat-ia
 mkdir -p "$DIR/datos"
@@ -12,7 +12,7 @@ curl -fsSL "$RAW/docker-compose.yml" -o docker-compose.yml
 if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="docker-compose"; fi
 YAML=/opt/super-ia/uniapi/api.yaml
 [ -f "$YAML" ] || YAML=/dev/null
-if [ "$1" != "--solo-actualizar" ] || [ ! -f datos/config.env ]; then
+if [ "${1:-}" != "--solo-actualizar" ] || [ ! -f datos/config.env ]; then
   docker run --rm -it --network host \
     -v "$DIR/chat_ia.py:/app/chat_ia.py:ro" -v "$DIR/datos:/data" -v "$YAML:/uniapi/api.yaml:ro" \
     python:3.13-alpine python /app/chat_ia.py --configurar </dev/tty

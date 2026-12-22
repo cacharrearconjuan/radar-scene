@@ -31,7 +31,9 @@ class Base(unittest.TestCase):
         red.FALSO = self.m
         self.env = mock.patch.dict(os.environ, {"TELEGRAM_TOKEN": "t", "TELEGRAM_CHAT_ID": "-100",
                                                 "SUPER_IA_URL": "https://ia.example/v1",
-                                                "SUPER_IA_KEY": "k", "RADAR_TODO": "1"})
+                                                "SUPER_IA_KEY": "k", "GROQ_API_KEY": "",
+                                                "GEMINI_API_KEY": "", "OPENROUTER_API_KEY": "",
+                                                "RADAR_TODO": "1"})
         self.env.start()
         self.sleep = mock.patch("time.sleep", lambda s: None)
         self.sleep.start()

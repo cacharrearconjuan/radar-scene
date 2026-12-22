@@ -176,7 +176,11 @@ def resumen(items, zona, extra=0, repetido=False, tarde=False, desde="", titulo=
         for x in grupo:
             t = escape(titulo_bonito(x))
             r = escape(nombre_repo(x))
-            linea = f"• <a href=\"{escape(x.get('url') or '', quote=True)}\">{t}</a>"
+            url_x = str(x.get("url") or "")
+            if url_x.startswith(("https://", "http://")):
+                linea = f"• <a href=\"{escape(url_x, quote=True)}\">{t}</a>"
+            else:
+                linea = f"• {t}"
             if r and r.split("/")[-1].lower() not in t.lower() and r.lower() not in t.lower():
                 linea += f" — <i>{r}</i>"
             linea += f" ({x['nota']}/10)"

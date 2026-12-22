@@ -145,7 +145,7 @@ def _pedir_modelo(p, contenido):
     # max_tokens contra su tope de tokens por minuto, así que con él va más bajo (config).
     timeout = p.get("timeout", 100)
     datos = {"model": p["modelo"], "temperature": 0.2, "max_tokens": p.get("max_tokens", 8000),
-             "messages": [{"role": "system", "content": SISTEMA},
+             "messages": [{"role": "system", "content": p.get("_sistema") or SISTEMA},
                           {"role": "user", "content": contenido}]}
     datos.update(p.get("parametros") or {})
     t0 = time.time()
@@ -159,7 +159,13 @@ def _pedir_modelo(p, contenido):
             raise FalloIA(f"tiempo agotado ({seg} s)")
         raise FalloIA("se cortó la conexión")
     if r.status == 429:
-        raise FalloIA("cupo por minuto agotado (429)")
+        ex = FalloIA("cupo por minuto agotado (429)")
+        ra = r.cabecera("retry-after") if hasattr(r, "cabecera") else ""
+        try:
+            ex.retry_after = float(ra) if ra else None
+        except (TypeError, ValueError):
+            ex.retry_after = None
+        raise ex
     if not r.ok:
         raise FalloIA(f"HTTP {r.status}")
     try:
@@ -262,10 +268,11 @@ def enriquecer(n, e, conf, ctx, readme=""):
             n["ia_motivo"] = "sin tiempo en esta ronda"
             return None
         # Etiquetas: separan bien el material de terceros (y el modelo no lo toma por instrucciones)
-        contenido = (contexto(n, e, conf) + f"Repo/fuente: {sin_cierres(n.get('repo'))}\nTipo: {n.get('tipo')}\n"
-                     f"<notas>\nVersión: {sin_cierres(n.get('tag'))}\nTítulo: {sin_cierres(n.get('titulo'))}\n"
-                     f"{sin_cierres(str(n.get('texto') or '')[:3000])}\n</notas>\n\n"
-                     f"<readme>\n{sin_cierres(str(readme or '(no disponible)')[:4000])}\n</readme>")
+        contenido = ctx.get("ia_contenido") or (
+            contexto(n, e, conf) + f"Repo/fuente: {sin_cierres(n.get('repo'))}\nTipo: {n.get('tipo')}\n"
+            f"<notas>\nVersión: {sin_cierres(n.get('tag'))}\nTítulo: {sin_cierres(n.get('titulo'))}\n"
+            f"{sin_cierres(str(n.get('texto') or '')[:3000])}\n</notas>\n\n"
+            f"<readme>\n{sin_cierres(str(readme or '(no disponible)')[:4000])}\n</readme>")
         motivos, out = [], None
         for p in proveedores(conf):
             nombre, timeout = p.get("nombre") or p["modelo"], p.get("timeout", 100)
@@ -286,40 +293,65 @@ def enriquecer(n, e, conf, ctx, readme=""):
             if ctx.get("ia_segundos", 0) + timeout > limite and motivos:
                 motivos.append(f"{nombre}: sin tiempo en esta ronda")      # el respaldo no cabe: no arriesgar
                 break
-            t0 = time.time()
-            ctx["ia_ultima_llamada"][cupo] = t0
-            try:
-                out = _pedir_modelo(p, contenido)
-                if p.get("pasarela"):
-                    e.setdefault("ia", {}).pop("clave_rechazada", None)   # la clave vuelve a valer
-                    ctx["pasarela_ok"] = True
-                if idioma.respuesta_en_ingles(out):
-                    out = None                      # a Telegram solo llega castellano: probar el siguiente
-                    raise FalloIA("respondió en inglés")
+            p_call = dict(p)
+            if ctx.get("ia_sistema"):
+                p_call["_sistema"] = ctx["ia_sistema"]
+            if ctx.get("ia_max_tokens"):
+                p_call["max_tokens"] = min(p.get("max_tokens", 8000), ctx["ia_max_tokens"])
+            reintentado_429 = False
+            while True:
+                t0 = time.time()
+                ctx["ia_ultima_llamada"][cupo] = t0
+                try:
+                    out = _pedir_modelo(p_call, contenido)
+                    if p.get("pasarela"):
+                        e.setdefault("ia", {}).pop("clave_rechazada", None)   # la clave vuelve a valer
+                        ctx["pasarela_ok"] = True
+                    if idioma.respuesta_en_ingles(out):
+                        out = None                      # a Telegram solo llega castellano: probar el siguiente
+                        raise FalloIA("respondió en inglés")
+                    if ctx.get("ia_contenido"):
+                        ctx["ia_bruto"] = out
+                    break
+                except FalloIA as ex:
+                    ctx["ia_segundos"] = ctx.get("ia_segundos", 0) + time.time() - t0
+                    t0 = None
+                    if not p.get("pasarela") and not reintentado_429 and "429" in str(ex):
+                        ra = getattr(ex, "retry_after", None)
+                        espera_429 = max(15, min(45, int(ra))) if ra is not None else 15
+                        if ctx.get("ia_segundos", 0) + espera_429 + timeout <= limite:
+                            reintentado_429 = True
+                            print(f"[ia] {nombre}: 429; reintento en {espera_429} s")
+                            time.sleep(espera_429)
+                            ctx["ia_segundos"] = ctx.get("ia_segundos", 0) + espera_429
+                            continue
+                    motivos.append(f"{nombre}: {ex}")
+                    print(f"[ia] {nombre}: {ex}")
+                    if p.get("pasarela"):
+                        if re.match(r"HTTP 40[13]\b", str(ex)):
+                            motivos[-1] = f"{nombre}: super-ia rechaza la clave del radar ({ex})"
+                            ctx["pasarela_caida"] = True    # todos los de la pasarela usan la misma clave
+                            e.setdefault("ia", {}).setdefault("clave_rechazada", int(time.time()))
+                        elif "sin conexión" in str(ex):
+                            ctx["pasarela_caida"] = True    # los demás de la pasarela tampoco llegarán
+                        elif re.match(r"HTTP 50[234]", str(ex)) and not pasarela_viva(p):
+                            motivos[-1] = f"{nombre}: sin conexión con super-ia ({ex})"
+                            ctx["pasarela_caida"] = True    # 502-504 y tampoco responde /models
+                        elif "tiempo agotado" in str(ex) and not pasarela_viva(p):
+                            motivos[-1] = f"{nombre}: super-ia no contesta ({ex})"
+                            ctx["pasarela_caida"] = True    # colgada (no rechaza la conexión): no esperar otra vez
+                    break
+                finally:
+                    if t0 is not None:
+                        ctx["ia_segundos"] = ctx.get("ia_segundos", 0) + time.time() - t0
+            if out is not None:
                 break
-            except FalloIA as ex:
-                motivos.append(f"{nombre}: {ex}")
-                print(f"[ia] {nombre}: {ex}")
-                if p.get("pasarela"):
-                    if re.match(r"HTTP 40[13]\b", str(ex)):
-                        motivos[-1] = f"{nombre}: super-ia rechaza la clave del radar ({ex})"
-                        ctx["pasarela_caida"] = True    # todos los de la pasarela usan la misma clave
-                        e.setdefault("ia", {}).setdefault("clave_rechazada", int(time.time()))
-                    elif "sin conexión" in str(ex):
-                        ctx["pasarela_caida"] = True    # los demás de la pasarela tampoco llegarán
-                    elif re.match(r"HTTP 50[234]", str(ex)) and not pasarela_viva(p):
-                        motivos[-1] = f"{nombre}: sin conexión con super-ia ({ex})"
-                        ctx["pasarela_caida"] = True    # 502-504 y tampoco responde /models
-                    elif "tiempo agotado" in str(ex) and not pasarela_viva(p):
-                        motivos[-1] = f"{nombre}: super-ia no contesta ({ex})"
-                        ctx["pasarela_caida"] = True    # colgada (no rechaza la conexión): no esperar otra vez
-            finally:
-                ctx["ia_segundos"] = ctx.get("ia_segundos", 0) + time.time() - t0
         if out is None:
             raise FalloIA("; ".join(motivos))
         if ctx.get("ia_contenido"):          # otro formato (radar de informática): se devuelve en bruto
             e["ia"]["fallos"] = 0
             e["ia"].pop("ultimo_error", None)
+            ctx["ia_bruto"] = out
             return {"bruto": out}
         idea = out.get("idea_video") if isinstance(out.get("idea_video"), dict) else {}
         pasos = out.get("pasos") if isinstance(out.get("pasos"), list) else []

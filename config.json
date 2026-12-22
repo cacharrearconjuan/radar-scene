@@ -50,7 +50,7 @@
         "parametros": {
           "reasoning_effort": "low"
         },
-        "separacion": 65,
+        "separacion": 15,
         "cupo": "groq"
       },
       {
@@ -67,6 +67,22 @@
         "separacion": 65,
         "cupo": "groq",
         "omitir_si": "groq-directo"
+      },
+      {
+        "nombre": "gemini-3.5-flash-lite",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "key_env": "GEMINI_API_KEY",
+        "modelo": "gemini-3.5-flash-lite",
+        "timeout": 60,
+        "max_tokens": 4000
+      },
+      {
+        "nombre": "gemini-3.1-flash-lite",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "key_env": "GEMINI_API_KEY",
+        "modelo": "gemini-3.1-flash-lite",
+        "timeout": 60,
+        "max_tokens": 4000
       },
       {
         "nombre": "openrouter",
